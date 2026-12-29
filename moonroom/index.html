@@ -67,7 +67,7 @@ header #season{right:97px}header svg{width:22px;height:22px}#weatherMenu{positio
 <path id="pawTip" d="M549 435L563 418L581 416L595 427L597 445L587 461L570 466L554 454" fill="#fff9f3" stroke="#170f22" stroke-width="10" stroke-linejoin="round"/>
 </g></g>
 </svg>
-<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.9 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
+<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.11 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
 <script>
 const $=s=>document.querySelector(s), box=$('#box'),names=['홈','내 달력','기록장','보관함','MY'],journal=['내 일기장','아무말 광장','Work','리뷰 노트'],store=['쇼핑리스트','소장품 도감','여행 기록','사진첩'],my=['내 프로필','활동 통계','환경설정'],shop=store[0],quest='요즘 가장 기다리는 일은?',pad=n=>String(n).padStart(2,'0'),date=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>date(new Date()),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const sky=$('#sky'),ctx=sky.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
@@ -373,7 +373,7 @@ function draw(){
  else if(sub===shop)s=shopping()
  else if(sub===my[0])s=head(sub)+'<input id=nick maxlength=20 value="'+esc(db.name)+'">'+btn('저장',"db.name=$('#nick').value.trim()||db.name;save();go(4)",'on')
  else if(sub===my[1])s=head(sub)+[E,T,D,...record,G,V,P].map(t=>'<div class=row><span class=grow>'+t+'</span>'+rows(t).length+'건</div>').join('')
- else if(sub===my[2])s=head(sub)+gButton()+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.10 · Galmuri11</small>'
+ else if(sub===my[2])s=head(sub)+gButton()+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.11 · Galmuri11</small>'
  else if(sub==='휴지통')s=head(sub)+list(db.rows.filter(r=>r.deleted&&!r.group))+'<small>직접 복원하거나 영구 삭제할 수 있어.</small>'
  else if(sub)s=collection()
  else if(!tab){page.innerHTML=panel('<div class=row>'+btn(today()+'　'+'일월화수목금토'[new Date().getDay()]+'요일 ›','day=today();go(1)','plain grow')+btn(main?dd(main):'＋ 디데이',main?jump(D,1):"edit(D)",'pill')+'</div>'+(main?btn(esc(main.title)+'　›','view('+main.id+')','plain'):'') )+agenda(today())+panel('<h2>바로가기</h2><div class=grid>'+[J,M,shop,V].map((t,i)=>btn(icon([0,1,4,6][i])+' '+t,jump(t,i<2?2:3),'')).join('')+'</div>');return}
@@ -489,7 +489,7 @@ function gStatus(msg){gMsg=msg;for(const el of document.querySelectorAll('[data-
 function gButton(){return btn('<span data-gstatus>'+esc(gLabel())+'</span>','gPanel()','soft')}
 function gPanel(){
  modal('Google 캘린더','<small data-gstatus>'+esc(gLabel())+'</small>'+
- '<p>달빛 방 전용 캘린더에 일반 일정의 제목, 날짜, 시간, 장소, 알림만 동기화해. 메모와 사진은 보내지 않아.</p>'+
+ '<p>달빛 방 전용 캘린더에 일반 일정의 제목, 날짜, 시간, 장소, 알림만 동기화해. 메모와 사진은 보내지 않아. 양쪽에서 같은 일정을 수정하면 달빛 방 내용을 우선해.</p>'+
  (gReady()?btn('지금 동기화','box.close();gSync()','row on')+btn('이 기기에서 연결 해제','gStop()','row'):
  '<p>처음 한 번만 비밀 연결키를 입력해 줘. 다른 기기에서도 연결하려면 각각 설정해야 해.</p><p><a href="https://script.google.com/home/projects/1NXscyT9pmiH-RNi6Y9ErQm3Dt81Vkte_5-J4TaqgJykm-wlFONDEhMDt/settings" target="_blank" rel="noopener noreferrer">연결키 확인 · 스크립트 속성 ↗</a></p><small>MOONROOM_KEY 값을 복사해 붙여넣어 줘. 키는 이 브라우저에만 저장돼.</small><label>비밀 연결키<input id=gSecret type=password autocomplete=off spellcheck=false placeholder="MOONROOM_KEY"></label>'+btn('연결하기','gSetup()','row on'))+
  '<small>무료 Standard 등급 · 한국 시간 기준 · 시간 일정의 기본 길이는 1시간이야. 아이폰에서 Google Calendar 알림을 허용해 줘.</small>')
@@ -575,24 +575,33 @@ async function gSync(){
  const local=new Map(rows(E).map(r=>[String(r.id),r]))
  for(const key of new Set([...Object.keys(gc.map),...local.keys()])){
  if(!current()){gAgain=true;return}
- const r=local.get(key),old=gc.map[key],gid=old?.id||gc.device+(r.googleKey||String(key)),url=path+'/'+encodeURIComponent(gid)
+ const r=local.get(key),old=gc.map[key];let gid=old?.id||gc.device+(r.googleKey||String(key)),url=path+'/'+encodeURIComponent(gid)
  let x=remote.get(gid)
  if(x&&!supported(x)){conflict++;continue}
  if(!r){
  if(!find(Number(key))?.deleted&&!gc.removed?.[key]){conflict++;continue}
- if(x&&old.tag!==x.etag){conflict++;continue}
+ // An explicit local deletion wins over a concurrent Google edit.
  if(x)await gApi(url,'DELETE',undefined,x.etag)
  delete next[key];continue
  }
  const hash=gHash(r),dirty=old&&old.hash!==hash
  if(!x&&old){
- if(dirty){conflict++;continue}
- changes.push(()=>r.deleted=true);delete next[key];continue
+ if(!dirty){changes.push(()=>r.deleted=true);delete next[key];continue}
+ // A local edit wins over a concurrent Google deletion. Use a deterministic
+ // replacement ID (cancelled Google event IDs cannot safely be reused).
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(gid));
+ gid=gc.device+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+ url=path+'/'+encodeURIComponent(gid);x=remote.get(gid);
+ if(x&&!supported(x)){conflict++;continue}
+ if(!current()){gAgain=true;return}
+ if(x)x=await gApi(url,'PATCH',gBody(r),x.etag);
+ else x=await gApi(path,'POST',{...gBody(r),id:gid});
+ next[key]={id:gid,tag:x.etag,hash};continue
  }
  if(!x){
  x=await gApi(path,'POST',{...gBody(r),id:gid})
  }else if(!old||old.tag!==x.etag){
- if(dirty){conflict++;continue}
+ if(dirty){x=await gApi(url,'PATCH',gBody(r),x.etag);next[key]={id:gid,tag:x.etag,hash};continue}
  if(old){const patch=gRead(x);changes.push(()=>Object.assign(r,patch));next[key]={id:gid,tag:x.etag,hash:gHash({...r,...patch})};continue}
  }else if(dirty){
  const patch=gBody(r),prev=JSON.parse(old.hash)
@@ -604,7 +613,7 @@ async function gSync(){
  if(!current()){gAgain=true;return}
  if(changes.length){changes.forEach(fn=>fn());await save(true)}
  gc.map=next;gStore()
- gStatus(conflict?'동기화 보류 '+conflict+'건 · 양쪽 변경 확인':'Google 동기화 완료 · '+new Date().toTimeString().slice(0,5))
+ gStatus(conflict?'동기화 보류 '+conflict+'건 · 지원 유형 또는 원본 확인':'Google 동기화 완료 · '+new Date().toTimeString().slice(0,5))
  }catch(e){gError(e)}finally{gRunning=false;if(gAgain&&!box.open&&!busy)setTimeout(gQueue,100)}
 }
 box.addEventListener('close',()=>{if(gAgain&&!busy)gQueue()})
