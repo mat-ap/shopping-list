@@ -782,6 +782,168 @@ startData()
  source.src=image.slice(5,-2);
 })();
 </script>
+<script>
+
+/* MoonRoom travel extension. Only travel routes/forms are replaced. All records remain in the original IndexedDB. */
+(()=>{
+'use strict';
+const old={collection,tripPage,openTrip,go,edit,view};
+const TOKYO='https://tokyo-nov08-trip.fearlessfolio.chatgpt.site';
+const units=['₩','¥','$','€'];
+const cats=['식사','카페','쇼핑','교통','숙박','관광','기타'];
+let section='일정',selectedDate='',searchTrip='';
+const by=(t,id=trip)=>rows(t).filter(r=>r.parent===id);
+const amount=n=>Number.isFinite(Number(n))?Math.max(0,Number(n)):0;
+const unitOf=x=>({'KRW':'₩','JPY':'¥','USD':'$','EUR':'€'}[String(x||'').toUpperCase()]||x||'₩');
+const isDate=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')&&!isNaN(Date.parse(x))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
+const fmt=(n,u)=>u+num(Math.round(n*100)/100);
+const opts=(values,value)=>values.map(v=>'<option '+(v===value?'selected':'')+'>'+esc(v)+'</option>').join('');
+const tripBtn=(label,action,style='plain')=>btn(label,action,style);
+const idNew=()=>{let n=Date.now();while(find(n))n++;return n};
+const href=(url,label)=>/^https?:\/\//i.test(url||'')?'<a class="plain" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>':'';
+const maps=r=>href(r.mapUrl||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.place||r.title),'지도');
+const getTrips=()=>rows(V).slice().sort((a,b)=>String(b.d).localeCompare(String(a.d)));
+const tStatus=r=>r.d>today()?'여행 예정':(r.end||r.d)<today()?'여행 완료':'여행 중';
+const totalBy=(items)=>{const totals={};for(const x of items){const u=unitOf(x.unit);totals[u]=(totals[u]||0)+amount(x.cost)}return totals};
+const expenseRows=id=>[...by(X,id),...by(A,id).filter(r=>amount(r.transportCost)>0).map(r=>({...r,title:'교통 · '+r.title,cost:r.transportCost,unit:r.transportUnit||find(id)?.unit||'₩',cat:'교통',transport:true}))];
+const totalLabel=t=>Object.entries(t).map(([u,n])=>fmt(n,u)).join(' + ')||'지출 없음';
+const rates=r=>({...r.rates,'₩':1});
+function inWon(r,t){const v=rates(r);return Object.keys(t).every(u=>amount(v[u])>0)?Object.entries(t).reduce((s,[u,n])=>s+n*v[u],0):null}
+function travelDays(r){let a=[],d=r.d;if(!isDate(d))return a;for(let i=0;i<366&&d<=(r.end||r.d);i++){a.push(d);let v=new Date(d+'T12:00:00');v.setDate(v.getDate()+1);d=date(v)}return a}
+const matching=(a)=>selectedDate?a.filter(r=>r.d===selectedDate):a;
+const order=(a,b)=>String(a.d).localeCompare(String(b.d))||(Number(a.tripOrder??1e12)-Number(b.tripOrder??1e12))||String(a.time||'').localeCompare(String(b.time||''));
+const titleField=(r)=>esc(r.title||'제목 없음');
+function tripCards(){
+ const trips=getTrips().filter(r=>[r.title,r.note,r.cat].join(' ').toLowerCase().includes(searchTrip.toLowerCase()));
+ return head(V,tripBtn('＋ 새 여행',"edit('"+V+"')"))+
+ '<input type=search aria-label="여행 검색" placeholder="여행 검색" value="'+esc(searchTrip)+'" oninput="mrTravelSearch(this.value)">'+
+ '<div id=mr-trip-cards>'+tripCardList(trips)+'</div>'+
+ '<div class=card><h3>예전 여행 가져오기</h3><p class=muted>기존 사이트의 기록은 삭제하지 않고 별도로 옮길 수 있어.</p>'+
+ tripBtn('도쿄 여행 가져오기','mrTokyo()','soft')+' '+href(TOKYO,'기존 도쿄 사이트')+'</div>';
+}
+function tripCardList(trips){
+ return trips.map(r=>{const a=by(A,r.id),x=expenseRows(r.id),p=pic(r)[0];return '<div class=card style="margin:10px 0">'+
+ (p&&/^data:image\//.test(p)?'<img alt="" src="'+esc(p)+'" style="width:100%;max-height:150px;object-fit:cover;border-radius:6px">':'')+
+ '<div class=row><span class=pill>'+tStatus(r)+'</span><small>'+esc(r.d)+' ~ '+esc(r.end||r.d)+'</small></div>'+
+ tripBtn('<strong>'+titleField(r)+'</strong><small>방문 '+a.filter(v=>v.ok).length+'/'+a.length+' · '+totalLabel(totalBy(x))+'</small>','openTrip('+r.id+')','row')+'</div>'}).join('')||'<p class=muted>등록한 여행이 없어.</p>';
+}
+window.mrTravelSearch=v=>{searchTrip=v;const el=document.getElementById('mr-trip-cards');if(el)el.innerHTML=tripCardList(getTrips().filter(r=>[r.title,r.note,r.cat].join(' ').toLowerCase().includes(v.toLowerCase())))};
+window.mrTokyo=()=>{
+ const existing=getTrips().find(r=>/도쿄|tokyo/i.test(r.title)&&r.d==='2026-11-08');
+ if(existing){openTrip(existing.id);section='가져오기';draw();return}
+ old.edit(V,0,{title:'도쿄 산책',d:'2026-11-08',end:'2026-11-12',unit:'¥',url:TOKYO,cat:'일본'});
+};
+function tripTabs(r){return '<div class=strip>'+['일정','가계부','준비물','메모·사진','통계','가져오기'].map(s=>tripBtn(s,"mrTravelTab('"+s+"')",section===s?'on':'soft')).join('')+'</div>'}
+window.mrTravelTab=s=>{section=s;selectedDate='';draw()};
+window.mrTravelDate=d=>{selectedDate=d;draw()};
+function dayStrip(r){return '<div class=strip>'+tripBtn('전체',"mrTravelDate('')",!selectedDate?'on':'soft')+travelDays(r).map(d=>tripBtn(d.slice(5).replace('-','/'),"mrTravelDate('"+d+"')",selectedDate===d?'on':'soft')).join('')+'</div>'}
+function itemRow(r,all){
+ const idx=all.indexOf(r);
+ return '<div class=card style="margin:7px 0"><div class=row>'+tripBtn(r.ok?'☑':'☐','toggle('+r.id+')','plain check')+
+ tripBtn(titleField(r)+'<small>'+esc([r.time,r.place,r.transport,r.transportCost?fmt(amount(r.transportCost),r.transportUnit||find(trip).unit):''].filter(Boolean).join(' · '))+'</small>','view('+r.id+')','plain grow '+(r.ok?'done':''))+'</div>'+
+ (r.note?'<p style="white-space:pre-wrap">'+esc(r.note)+'</p>':'')+'<div class=row>'+maps(r)+tripBtn('수정','edit(null,'+r.id+')')+
+ tripBtn('↑','mrTravelMove('+r.id+',-1)',idx===0?'soft':'plain')+tripBtn('↓','mrTravelMove('+r.id+',1)',idx===all.length-1?'soft':'plain')+'</div></div>';
+}
+window.mrTravelMove=(id,delta)=>{let r=find(id);if(!r||r.parent!==trip||r.type!==A)return;let a=by(A).filter(x=>x.d===r.d).sort(order),i=a.indexOf(r),j=i+delta;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];a.forEach((x,k)=>x.tripOrder=k);save()};
+function itinerary(r){let a=matching(by(A)).slice().sort(order),groups=[...new Set(a.map(x=>x.d))];return '<h2><span class=grow>여행 일정</span>'+tripBtn('＋ 장소',"mrAddTripItem('A')")+'</h2>'+dayStrip(r)+'<small>방문 완료 '+a.filter(x=>x.ok).length+'/'+a.length+'</small>'+
+ (groups.map(d=>{const g=a.filter(x=>x.d===d);return '<h3>'+esc(d)+'</h3>'+g.map(x=>itemRow(x,g)).join('')}).join('')||'<p class=muted>장소를 등록해 줘.</p>')};
+window.mrAddTripItem=kind=>{const r=find(trip),d=selectedDate||r.d;edit(kind==='A'?A:kind==='L'?L:X,0,{parent:trip,d,end:d})};
+function wallet(r){const a=matching(expenseRows(trip)).sort(order),t=totalBy(a),won=inWon(r,t);
+ return '<h2><span class=grow>가계부</span>'+tripBtn('＋ 지출',"mrAddTripItem('X')")+'</h2>'+dayStrip(r)+
+ '<div class=card><strong>'+esc(totalLabel(t))+'</strong><small>'+ (won===null?'원화 환산은 환율 설정 후 표시':'원화 약 '+fmt(won,'₩'))+'</small></div>'+
+ '<div class=row>'+tripBtn('환율 설정','mrRates()','soft')+tripBtn('CSV 저장','mrExpenseCSV()','soft')+'</div>'+
+ (a.map(x=>'<div class=row>'+tripBtn(titleField(x)+'<small>'+esc([x.d,x.cat,x.note].filter(Boolean).join(' · '))+'</small>','view('+x.id+')','plain grow')+'<strong>'+fmt(amount(x.cost),unitOf(x.unit))+'</strong></div>').join('')||'<p class=muted>등록한 지출이 없어.</p>')};
+function checklist(r){let a=by(L);return '<h2><span class=grow>준비물 '+a.filter(x=>x.ok).length+'/'+a.length+'</span>'+tripBtn('＋ 추가',"mrAddTripItem('L')")+'</h2>'+list(a,false)}
+function memories(r){let p=pic(r);return '<h2><span class=grow>여행 메모·사진</span>'+tripBtn('수정','edit(V,trip)')+'</h2><p style="white-space:pre-wrap">'+esc(r.note||'여행 메모를 작성해 줘.')+'</p><div class=photos>'+p.filter(x=>/^data:image\//.test(x)).map((x,i)=>tripBtn('<img alt="여행 사진" src="'+esc(x)+'">','zoom('+r.id+','+i+')','')).join('')+'</div>'+href(r.url,'관련 사이트')}
+function stats(r){const a=expenseRows(trip),t=totalBy(a),won=inWon(r,t),categories=[...new Set(a.map(x=>x.cat||'기타'))],base=unitOf(r.unit),rate=rates(r);
+ let spent=0,convertible=true;for(const [u,n] of Object.entries(t)){if(u===base)spent+=n;else if(amount(rate[u])&&amount(rate[base]))spent+=n*rate[u]/rate[base];else convertible=false}
+ return '<h2>여행 통계</h2><div class=card>총 지출 <strong>'+esc(totalLabel(t))+'</strong><small>'+(won!==null?'원화 약 '+fmt(won,'₩'):'원화 환산은 환율 설정 후 표시')+'</small>'+
+ (r.budget?'<p>예산 '+fmt(amount(r.budget),base)+' · '+(convertible?'잔여 '+fmt(Number(r.budget)-spent,base):'환율 설정 필요')+'</p>':'')+'</div>'+
+ categories.map(c=>'<div class=row><span class=grow>'+esc(c)+'</span>'+esc(totalLabel(totalBy(a.filter(x=>(x.cat||'기타')===c))))+'</div>').join('')+
+ '<h3>날짜별 지출</h3>'+[...new Set(a.map(x=>x.d))].sort().map(d=>'<div class=row><span class=grow>'+esc(d)+'</span>'+esc(totalLabel(totalBy(a.filter(x=>x.d===d))))+'</div>').join('')};
+function importPanel(r){return '<h2>기록 가져오기</h2><p>CSV 또는 여행 백업 JSON을 선택하면 먼저 확인한 뒤 추가해. 기존 기록은 덮어쓰지 않아.</p>'+
+ '<label>파일 선택<input id=mr-import type=file accept=".csv,.json,text/csv,application/json" onchange="mrImportFile(this)"></label>'+
+ '<small>CSV: 날짜, 사용처(또는 제목), 금액, 통화, 분류. 일정 CSV는 날짜, 제목, 장소, 시간, 메모, 방문 여부를 지원해.</small>'+
+ '<div class=row>'+tripBtn('여행 백업 JSON','mrTripExport()','soft')+' '+href(r.url||TOKYO,'기존 사이트 열기')+'</div><p class=muted>다른 사이트에 브라우저로 저장한 기록은 자동으로 읽지 못해. 원래 사이트에서 내보낸 파일을 선택해 줘.</p>'}
+collection=function(){return sub===V?tripCards():old.collection()};
+openTrip=function(id){section='일정';selectedDate='';return old.openTrip(id)};
+go=function(t,s=''){if(s===V)searchTrip='';return old.go(t,s)};
+tripPage=function(){
+ const r=find(trip);if(!r||r.deleted)return old.collection();
+ let a=by(A),l=by(L),x=expenseRows(trip);
+ return head(r.title,tripBtn('수정','edit(V,trip)'))+'<div class=card><span class=pill>'+tStatus(r)+'</span> <small>'+esc(r.d)+' ~ '+esc(r.end||r.d)+'</small><div class=row><span class=grow>방문 '+a.filter(v=>v.ok).length+'/'+a.length+' · 준비 '+l.filter(v=>v.ok).length+'/'+l.length+'</span><strong>'+esc(totalLabel(totalBy(x)))+'</strong></div></div>'+
+ tripTabs(r)+({일정:()=>itinerary(r),가계부:()=>wallet(r),준비물:()=>checklist(r),'메모·사진':()=>memories(r),통계:()=>stats(r),가져오기:()=>importPanel(r)}[section]||(()=>itinerary(r)))()+
+ '<div style="margin-top:18px">'+tripBtn('여행 삭제','removeRow(trip)','plain red')+'</div>'
+};
+edit=function(t,id,init={}){
+ const prev=find(id),type=prev?.type||t;
+ if(type===X)return expenseEdit(prev,init);
+ if(type!==A&&type!==L&&type!==V)return old.edit(t,id,init);
+ const r=find(trip),defaults=(r&&[A,L].includes(type)&&!prev)?{d:selectedDate||r.d,end:selectedDate||r.d,parent:trip,...init}:init;
+ old.edit(t,id,defaults);
+ if(type===A){
+  const form=$('form'),v=prev||defaults,label=(k,l,typ='text',extra='')=>'<label>'+l+'<input name="'+k+'" type="'+typ+'" value="'+esc(v[k])+'" '+extra+'></label>';
+  const block=document.createElement('div');block.innerHTML=label('transport','이동 수단')+label('transportCost','이동 비용','number','min=0 step=any')+'<label>교통비 통화<select name=transportUnit>'+opts(units,v.transportUnit||r?.unit||'₩')+'</select></label>'+label('mapUrl','지도 링크 (선택)','url','pattern="https?://.+"');
+  form.insertBefore(block,form.querySelector('textarea'));
+ }
+};
+function expenseEdit(prev,init){
+ const parent=find(prev?.parent||init.parent||trip)||rows(V)[0],v=prev||{...init,d:init.d||selectedDate||parent?.d||today(),unit:init.unit||parent?.unit||'₩'};
+ if(!rows(V).length)return toast('여행을 먼저 등록해 줘.');
+ modal('여행 지출','<form><label>연결할 여행<select name=parent>'+rows(V).map(r=>'<option value="'+r.id+'" '+(r.id===(prev?.parent||parent?.id)?'selected':'')+'>'+esc(r.title)+'</option>').join('')+'</select></label><label>사용처<input name=title required maxlength=150 value="'+esc(v.title)+'"></label><label>날짜<input type=date required name=d value="'+esc(v.d)+'"></label><label>금액<input type=number min=0.01 step=any required name=cost value="'+esc(v.cost)+'"></label><label>통화<select name=unit>'+opts(units,unitOf(v.unit))+'</select></label><label>분류<input name=cat list=mr-cats value="'+esc(v.cat)+'"><datalist id=mr-cats>'+cats.map(x=>'<option value="'+x+'">').join('')+'</datalist></label><textarea name=note placeholder="메모">'+esc(v.note)+'</textarea><small id=err class=red></small><button class="on" type=submit>저장</button></form>');
+ $('form').onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),p=find(Number(d.parent));if(!p||p.deleted||!isDate(d.d)||!d.title.trim()||amount(d.cost)<=0||!units.includes(d.unit))return $('#err').textContent='날짜, 금액, 통화를 확인해 줘.';
+ const record={...v,...d,id:prev?.id||idNew(),type:X,parent:p.id,title:d.title.trim(),cost:Number(d.cost),photos:pic(v)};
+ if(prev)Object.assign(prev,record);else db.rows.unshift(record);save()};
+}
+view=function(id){let r=find(id);if(r?.type!==A||r.deleted)return old.view(id);old.view(id);const block=document.createElement('div');block.className='row';block.innerHTML=maps(r)+tripBtn(r.ok?'방문 완료 해제':'방문 완료','toggle('+id+')','soft');if(r.transport)block.insertAdjacentHTML('beforeend','<small>'+esc(r.transport)+'</small>');box.append(block)};
+window.mrRates=()=>{const r=find(trip),v=rates(r);modal('환율 설정','<p>1 단위당 원화 금액을 직접 입력해. 외부 환율 API는 사용하지 않아.</p><form>'+units.filter(u=>u!=='₩').map((u,i)=>'<label>'+u+' 1 = 원<input type=number name="rate'+i+'" min=0.0001 step=any value="'+esc(v[u]||'')+'"></label>').join('')+'<button class=on>저장</button></form>');$('form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);r.rates={'₩':1};units.filter(u=>u!=='₩').forEach((u,i)=>{if(amount(f.get('rate'+i)))r.rates[u]=Number(f.get('rate'+i))});save()}};
+function download(text,name,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([text],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+const csvCell=x=>'"'+String(x??'').replace(/^[=+\-@]/,"'$&").replaceAll('"','""')+'"';
+window.mrExpenseCSV=()=>download('\ufeff'+[['날짜','사용처','금액','통화','분류','메모'],...expenseRows(trip).map(x=>[x.d,x.title,x.cost,x.unit,x.cat,x.note])].map(r=>r.map(csvCell).join(',')).join('\r\n'),'MoonRoom-travel-expenses.csv','text/csv;charset=utf-8');
+window.mrTripExport=()=>download(JSON.stringify({format:'moonroom-trip-v1',trip:find(trip),rows:db.rows.filter(x=>x.parent===trip)},null,2),'MoonRoom-trip.json','application/json');
+function parseCSV(s){let all=[],row=[],v='',quoted=false;for(let i=0;i<s.length;i++){let c=s[i];if(quoted){if(c==='"'&&s[i+1]==='"'){v+='"';i++}else if(c==='"')quoted=false;else v+=c}else if(c==='"'&&!v)quoted=true;else if(c===','){row.push(v);v=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&s[i+1]==='\n')i++;row.push(v);if(row.some(x=>x.trim()))all.push(row);row=[];v=''}else v+=c}if(quoted)throw Error('CSV 따옴표를 확인해 줘.');row.push(v);if(row.some(x=>x.trim()))all.push(row);return all}
+const pick=(o,...k)=>{for(const x of k)if(o[x]!==undefined&&String(o[x]).trim()!=='')return o[x];return ''};
+function fromCSV(raw,parent){
+ const [headers,...data]=parseCSV(raw.replace(/^\ufeff/,''));if(!headers||!data.length)throw Error('가져올 행이 없어.');
+ return data.map((a,i)=>{const o=Object.fromEntries(headers.map((h,j)=>[h.trim().toLowerCase(),a[j]??''])),d=String(pick(o,'날짜','시작일','date','d')).trim(),title=String(pick(o,'사용처','제목','장소명','title','name')).trim(),cost=pick(o,'금액','지출액','amount','cost'),type=cost!==''?X:A;
+ if(!isDate(d)||!title)throw Error((i+2)+'행: 날짜(YYYY-MM-DD)와 제목을 확인해 줘.');
+ if(type===X&&(!Number.isFinite(Number(String(cost).replaceAll(',','')))||Number(String(cost).replaceAll(',',''))<=0))throw Error((i+2)+'행: 금액을 확인해 줘.');
+ const u=unitOf(pick(o,'통화','currency','unit')||parent.unit);if(type===X&&!units.includes(u))throw Error((i+2)+'행: 지원하지 않는 통화야.');
+ const note=String(pick(o,'메모','내용','note','memo')),cat=String(pick(o,'분류','category','cat')),place=String(pick(o,'장소','place','location')),time=String(pick(o,'시간','time')),ok=/^(true|1|yes|완료|방문|☑)$/i.test(pick(o,'방문 여부','방문','visited','ok'));
+ return {type,d,end:d,title,cost:type===X?Number(String(cost).replaceAll(',','')):undefined,unit:u,note,cat,place,time,ok,photos:[],parent:parent.id,tripOrder:i};
+ });
+}
+function sanitizeBackup(raw,parent){
+ let parsed=JSON.parse(raw),source=Array.isArray(parsed)?parsed:parsed.rows;
+ if(!Array.isArray(source))throw Error('여행 백업 JSON 형식이 아니야.');
+ if(source.length>10000)throw Error('한 번에 10,000건까지만 가져올 수 있어.');
+ return source.filter(x=>!x.deleted&&[A,L,X].includes(x.type)).map((x,i)=>{
+  if(!isDate(x.d)||typeof x.title!=='string'||!x.title.trim())throw Error((i+1)+'번 기록의 날짜·제목을 확인해 줘.');
+  const u=unitOf(x.unit||parent.unit);if(x.type===X&&(!units.includes(u)||amount(x.cost)<=0))throw Error((i+1)+'번 지출의 통화·금액 오류');
+  const fields=['title','d','end','time','note','cat','place','url','mapUrl','transport','transportUnit','alarm','unit'];
+  const r=Object.fromEntries(fields.map(k=>[k,typeof x[k]==='string'?x[k]:'']));
+  if(!isDate(r.end)||r.end<r.d)r.end=r.d;
+  return {...r,type:x.type,unit:u,parent:parent.id,cost:amount(x.cost),transportCost:amount(x.transportCost),ok:x.ok===true,tripOrder:Number.isFinite(x.tripOrder)?x.tripOrder:i,photos:Array.isArray(x.photos)?x.photos.filter(p=>typeof p==='string'&&/^data:image\/(?:jpeg|png|webp);base64,/.test(p)):[]};
+ });
+}
+const key=x=>JSON.stringify([x.type,x.d,x.title.trim(),x.type===X?amount(x.cost):x.time||'',x.type===X?unitOf(x.unit):x.place||'',x.cat||'']);
+function dedup(incoming,existing){let available=new Map();existing.forEach(x=>available.set(key(x),(available.get(key(x))||0)+1));return incoming.filter(x=>{const k=key(x),n=available.get(k)||0;if(n){available.set(k,n-1);return false}return true})}
+window.mrImportFile=async input=>{let f=input.files?.[0],parent=find(trip);if(!f||!parent)return;try{
+ if(f.size>25*1024*1024)throw Error('파일이 25MB보다 커. 나눠서 가져와 줘.');
+ const s=(await f.text()).replace(/^\ufeff/,''),incoming=/^[{\[]/.test(s.trim())?sanitizeBackup(s,parent):fromCSV(s,parent);
+ if(!incoming.length)throw Error('가져올 일정·지출·준비물이 없어.');
+ const fresh=dedup(incoming,db.rows.filter(r=>r.parent===parent.id&&[A,L,X].includes(r.type)));
+ if(!fresh.length)return toast('이미 같은 기록이 있어. 추가하지 않았어.');
+ const preview=fresh.reduce((o,r)=>(o[r.type]=(o[r.type]||0)+1,o),{});
+ const summary=Object.entries(preview).map(([k,v])=>k+' '+v+'건').join(', ');
+ const expenses=totalLabel(totalBy(fresh.filter(r=>r.type===X)));
+ if(!confirm(parent.title+'에 '+summary+' 추가할까?\n지출: '+expenses+'\n중복 '+(incoming.length-fresh.length)+'건 제외. 기존 기록은 그대로 유지해.'))return;
+ if(busy||trip!==parent.id||parent.deleted)throw Error('다른 화면에서 변경됐어. 다시 시도해 줘.');
+ let n=idNew();const used=new Set(db.rows.map(r=>r.id));for(const x of fresh){while(used.has(n))n++;x.id=n++;used.add(x.id);db.rows.push(x)}await save();toast(summary+' 가져오기 완료');
+ }catch(e){toast(e.message||'파일을 읽지 못했어.')}finally{input.value=''}};
+})();
+
+</script>
 </html>
 <!--Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)
 
