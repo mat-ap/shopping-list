@@ -83,7 +83,7 @@ header.compact-characters .mascot{left:54.411%;top:59.252%;width:11.04%;height:2
 <path id="pawTip" d="M549 435L563 418L581 416L595 427L597 445L587 461L570 466L554 454" fill="#fff9f3" stroke="#170f22" stroke-width="10" stroke-linejoin="round"/>
 </g></g>
 </svg>
-<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.13 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
+<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.14 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
 <script>
 const $=s=>document.querySelector(s), box=$('#box'),names=['홈','내 달력','기록장','보관함','MY'],journal=['내 일기장','아무말 광장','Work','리뷰 노트'],store=['쇼핑리스트','소장품 도감','여행 기록','사진첩'],my=['내 프로필','활동 통계','환경설정'],shop=store[0],quest='요즘 가장 기다리는 일은?',pad=n=>String(n).padStart(2,'0'),date=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>date(new Date()),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const sky=$('#sky'),ctx=sky.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
@@ -453,7 +453,7 @@ function draw(){
  else if(sub===shop)s=shopping()
  else if(sub===my[0])s=head(sub)+'<input id=nick maxlength=20 value="'+esc(db.name)+'">'+btn('저장',"db.name=$('#nick').value.trim()||db.name;save();go(4)",'on')
  else if(sub===my[1])s=head(sub)+[E,T,D,...record,G,V,P].map(t=>'<div class=row><span class=grow>'+t+'</span>'+rows(t).length+'건</div>').join('')
- else if(sub===my[2])s=head(sub)+gButton()+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.13 · Galmuri11</small>'
+ else if(sub===my[2])s=head(sub)+gButton()+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.14 · Galmuri11</small>'
  else if(sub==='휴지통')s=head(sub)+list(db.rows.filter(r=>r.deleted&&!r.group))+'<small>직접 복원하거나 영구 삭제할 수 있어.</small>'
  else if(sub)s=collection()
  else if(!tab){page.innerHTML=panel('<div class=row>'+btn(today()+'　'+'일월화수목금토'[new Date().getDay()]+'요일 ›','day=today();go(1)','plain grow')+btn(main?dd(main):'＋ 디데이',main?jump(D,1):"edit(D)",'pill')+'</div>'+(main?btn(esc(main.title)+'　›','view('+main.id+')','plain'):'') )+agenda(today())+panel('<h2>바로가기</h2><div class=grid>'+[J,M,shop,V].map((t,i)=>btn(icon([0,1,4,6][i])+' '+t,jump(t,i<2?2:3),'')).join('')+'</div>');return}
@@ -704,30 +704,77 @@ setInterval(()=>{if(!document.hidden&&gReady())gQueue()},300000)
 startData()
 </script>
 <script>
-/* Scale the embedded character area at display time; the source artwork stays intact. */
+/* Shrink only the two foreground characters; keep room furniture and pixels outside
+   their silhouettes at the original coordinates. Restore just the exposed outline. */
 (()=>{
  const layer=document.getElementById('charScale'),header=layer.parentElement;
  const source=new Image();
  source.onload=()=>{
   try{
-   const w=source.naturalWidth,h=source.naturalHeight,kx=w/638,ky=h/368;
-   const original=document.createElement('canvas');original.width=w;original.height=h;
-   const g=original.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0);
+   const w=source.naturalWidth,h=source.naturalHeight,kx=w/1276,ky=h/736;
+   const canvas=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+   const original=canvas(),g=original.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0);
+   const mask=canvas(),m=mask.getContext('2d',{willReadFrequently:true});
+   // Outline of the seated avatar and mascot, traced on the original room artwork.
+   // The coordinates are relative to a 2x inspection crop at (510,325).
+   const outline=[
+    [197,24],[246,24],[259,31],[271,45],[279,55],[294,49],[317,51],[333,60],[348,74],[364,76],[378,94],[389,111],[398,111],[399,118],[390,132],[378,138],[370,139],[375,151],[388,153],[395,158],[394,169],[387,184],[375,184],[375,199],[368,208],[359,210],[366,220],[367,239],[362,254],[350,265],[337,275],[318,286],[305,292],[302,299],
+    [320,309],[335,322],[350,342],[355,332],[365,312],[381,290],[404,271],[412,252],[424,232],[437,214],[450,207],[466,207],[480,212],[491,225],[499,242],[504,247],[517,245],[533,238],[544,230],[559,225],[575,226],[588,233],[596,247],[605,271],[606,300],[619,314],[632,338],[639,358],[641,378],[635,401],[624,420],[607,437],[599,447],[596,448],[600,468],[600,485],[611,473],[620,466],[636,464],[648,471],[654,483],[653,496],[645,510],[631,525],[612,532],[585,535],[578,541],[562,549],[555,551],[564,560],[562,574],[549,586],[535,589],[525,587],[515,578],[505,567],[495,565],[485,571],[476,578],[468,583],[449,583],[443,596],[426,605],[399,612],[389,620],[312,622],[297,616],[285,613],[270,612],[256,613],[236,613],[220,622],[145,622],[135,616],[111,616],[91,611],[75,603],[59,590],[47,577],[40,559],[40,524],[47,507],[60,493],[70,484],[62,474],[60,455],[59,431],[66,413],[70,391],[79,366],[90,349],[107,332],[129,313],[149,302],[166,296],[157,293],[151,283],[139,279],[127,277],[113,269],[104,259],[99,245],[85,243],[82,229],[72,225],[65,219],[62,207],[72,188],[63,182],[50,177],[46,168],[47,158],[64,146],[75,130],[67,124],[60,116],[64,107],[78,102],[98,98],[105,87],[114,76],[126,67],[144,61],[149,52],[174,48],[196,44]
+   ];
+   m.scale(kx,ky);m.beginPath();outline.forEach(([x,y],i)=>m[i?'lineTo':'moveTo'](510+x/2,325+y/2));m.closePath();
+   m.fillStyle=m.strokeStyle='#fff';m.fill();m.lineWidth=3;m.lineJoin='round';m.stroke();
    const old=g.getImageData(0,0,w,h).data;
-   const x0=Math.floor(242*kx),x1=Math.ceil(449*kx),y0=Math.floor(151*ky),y1=Math.ceil(339*ky);
+   const character=canvas(),c=character.getContext('2d');
+   c.drawImage(original,0,0);c.globalCompositeOperation='destination-in';c.drawImage(mask,0,0);
+   const silhouette=m.getImageData(0,0,w,h).data;
+   // Allow a narrow clean-up margin around the original anti-aliased outline.
+   // Protect the furniture edges at either side, and the rug below the characters.
+   m.lineWidth=16;m.stroke();
+   const alpha=m.getImageData(0,0,w,h).data;
+   const x0=Math.floor(510*kx),y0=Math.floor(320*ky),x1=Math.ceil(855*kx),y1=Math.ceil(651*ky);
+   const bw=x1-x0,bh=y1-y0,n=bw*bh,dist=new Int16Array(n),queue=new Int32Array(n);
+   const values=new Float32Array(n*3),coverage=new Uint8Array(n);
+   dist.fill(-1);let head=0,tail=0;
+   for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){
+    const i=y*bw+x,p=((y+y0)*w+x+x0)*4,px=(x+x0)/kx,py=(y+y0)/ky;
+    let a=alpha[p+3];
+    const furniture=(px<=530&&py>=462&&py<580)||(px<=550&&py>=462&&py<=486)||(px<=537&&py>486&&py<574)||(px>=838&&py>=447)||(py>=637);
+    if(furniture&&!silhouette[p+3])a=0;
+    coverage[i]=a;
+    if(!a){dist[i]=0;queue[tail++]=i;for(let ch=0;ch<3;ch++)values[i*3+ch]=old[p+ch]}
+   }
+   const visit=(j,from)=>{if(dist[j]<0){dist[j]=dist[from]+1;queue[tail++]=j}};
+   while(head<tail){
+    const i=queue[head++],x=i%bw,y=(i/bw)|0;
+    if(x>0)visit(i-1,i);if(x+1<bw)visit(i+1,i);if(y>0)visit(i-bw,i);if(y+1<bh)visit(i+bw,i);
+   }
+   // Extend the surrounding background towards the center, one distance band at
+   // a time, weighting already-known pixels smoothly rather than stretching the room.
+   const radius=4,offsets=[];
+   for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
+    const d=dx*dx+dy*dy;if(d&&d<=radius*radius)offsets.push([dx,dy,1/d]);
+   }
+   for(let k=0;k<tail;k++){
+    const i=queue[k],d=dist[i];if(!d)continue;
+    const x=i%bw,y=(i/bw)|0,sum=[0,0,0];let weight=0;
+    for(const [dx,dy,base] of offsets){
+     const nx=x+dx,ny=y+dy;if(nx<0||nx>=bw||ny<0||ny>=bh)continue;
+     const j=ny*bw+nx;if(dist[j]<0||dist[j]>=d)continue;
+     const z=base*(dy!==0&&dx===0?1.8:1);weight+=z;
+     for(let ch=0;ch<3;ch++)sum[ch]+=values[j*3+ch]*z;
+    }
+    for(let ch=0;ch<3;ch++)values[i*3+ch]=sum[ch]/Math.max(weight,.001);
+   }
    layer.width=w;layer.height=h;
-   const ctx=layer.getContext('2d'),patch=ctx.createImageData(x1-x0,y1-y0);
-   const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
-   const band=(v,a,b,c,d)=>smooth((v-a)/(b-a))*smooth((d-v)/(d-c));
-   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
-    const px=x/kx,py=y/ky,weight=band(px,242,266,425,449)*band(py,151,180,323,339);
-    const sx=x+(x-345*kx)*(.08/.92)*weight,sy=y+(y-323*ky)*(.08/.92)*weight;
-    const ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy;
-    const a=(iy*w+ix)*4,b=a+4,d=a+w*4,e=d+4,j=((y-y0)*(x1-x0)+x-x0)*4;
-    for(let ch=0;ch<3;ch++)patch.data[j+ch]=Math.round((old[a+ch]*(1-fx)+old[b+ch]*fx)*(1-fy)+(old[d+ch]*(1-fx)+old[e+ch]*fx)*fy);
-    patch.data[j+3]=255;
+   const ctx=layer.getContext('2d'),patch=ctx.createImageData(bw,bh);
+   for(let i=0;i<n;i++)if(coverage[i]){
+    const j=i*4;for(let ch=0;ch<3;ch++)patch.data[j+ch]=Math.round(values[i*3+ch]);
+    patch.data[j+3]=coverage[i];
    }
    ctx.putImageData(patch,x0,y0);
+   const scale=.92,anchorX=690*kx,anchorY=646*ky;
+   ctx.save();ctx.translate(anchorX,anchorY);ctx.scale(scale,scale);ctx.translate(-anchorX,-anchorY);
+   ctx.drawImage(character,0,0);ctx.restore();
    header.classList.add('compact-characters');
   }catch(e){layer.hidden=true;console.warn('Character scale unavailable',e)}
  };
