@@ -35,8 +35,22 @@ header #season{right:97px}header svg{width:22px;height:22px}#weatherMenu{positio
 <g id="love" transform="translate(490 168)">
 <path d="M-34-12H-24V-22H-10V-12H10V-22H24V-12H34V9H24V19H14V29H5V37H-5V29H-14V19H-24V9H-34Z" fill="#ff6684" stroke="#371b3d" stroke-width="6"/>
 <path fill="#fff" d="M-23-9h10v10h-10z"/></g></g>
+<g id="idleMotion" visibility="hidden">
+<g id="boyBlink">
+<path fill="#ffe0bb" d="M199 194L222 181L229 195V238H199ZM286 190L308 186L317 198V235H286Z"/>
+<path stroke="#24151a" stroke-width="9" d="M201 222h27m60 0h27"/>
+</g>
+<g id="petBlink">
+<path fill="#fff7ef" d="M422 330h48v43h-48zM509 336h45v41h-45z"/>
+<path fill="none" stroke="#180f1d" stroke-width="9" d="M430 354q15 10 31 0m55 4q15 10 30 0"/>
+</g>
+<path id="leaf" stroke="#684a49" stroke-width="4" fill="#fff3cf"/>
+<g id="pawIdle">
+<path fill="#fff4f1" d="M546 414h43v50h-43Z"/>
+<path id="pawTip" d="M549 435L563 418L581 416L595 427L597 445L587 461L570 466L554 454" fill="#fff9f3" stroke="#170f22" stroke-width="10" stroke-linejoin="round"/>
+</g></g>
 </svg>
-<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.3 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
+<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.4 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
 <script>
 const $=s=>document.querySelector(s), box=$('#box'),names=['홈','내 달력','기록장','보관함','MY'],journal=['내 일기장','아무말 광장','Work','리뷰 노트'],store=['쇼핑리스트','소장품 도감','여행 기록','사진첩'],my=['내 프로필','활동 통계','환경설정'],shop=store[0],quest='요즘 가장 기다리는 일은?',pad=n=>String(n).padStart(2,'0'),date=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>date(new Date()),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const sky=$('#sky'),ctx=sky.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
@@ -59,7 +73,7 @@ function menu(on){weatherMenu.hidden=!on;season.setAttribute('aria-expanded',Str
 document.addEventListener('click',e=>{if(!season.contains(e.target)&&!weatherMenu.contains(e.target))menu(false)})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
 const enabled=k=>pref[k]??!reduce.matches
-function switches(){return ['rain','snow','shine','glow'].map((k,i)=>'<button class="row" role="switch" aria-checked="'+enabled(k)+'" onclick="changeFx(\''+k+'\')"><span class=grow>'+['창밖 빗줄기','내리는 눈','햇살과 노을','전구 반짝임'][i]+'</span>'+(enabled(k)?'켜짐 ●':'꺼짐 ○')+'</button>').join('')}
+function switches(){return ['rain','snow','shine','glow','idle'].map((k,i)=>'<button class="row" role="switch" aria-checked="'+enabled(k)+'" onclick="changeFx(\''+k+'\')"><span class=grow>'+['창밖 빗줄기','내리는 눈','햇살과 노을','전구 반짝임','캐릭터 자동 움직임'][i]+'</span>'+(enabled(k)?'켜짐 ●':'꺼짐 ○')+'</button>').join('')}
 function sceneFx(t){
  const c=ctx
  if(current===1&&enabled('snow')){
@@ -84,7 +98,7 @@ function sceneFx(t){
  c.restore()
  }
 }
-function changeFx(k){pref[k]=!enabled(k);try{localStorage.moonWeather=JSON.stringify(pref)}catch{}start();draw()}
+function changeFx(k){pref[k]=!enabled(k);try{localStorage.moonWeather=JSON.stringify(pref)}catch{}start();resetIdle();draw()}
 const drops=Array.from({length:102},()=>[70+Math.random()*210,Math.random()*200,Math.random()])
 function lamp(x,y,r,t){
  let u=.5+.5*Math.sin(t*2.4+x)*.65+.175*Math.sin(t*4.4+y)
@@ -128,8 +142,52 @@ choose(current,false)
 document.addEventListener('visibilitychange',start);reduce.addEventListener('change',start)
 new IntersectionObserver(([e])=>{visible=e.isIntersecting;start()}).observe(sky)
 
+const idleParts=[...$('#idleMotion').children]
+let idleDelay,idleFrame,quietUntil=0,nextIdle=[],lastIdle=0
+function clearIdle(){
+ clearTimeout(idleDelay);cancelAnimationFrame(idleFrame)
+ for(const part of idleParts)part.removeAttribute('visibility')
+}
+function canIdle(){return visible&&!document.hidden&&enabled('idle')&&!reduce.matches}
+function scheduleIdle(){
+ clearIdle()
+ if(!canIdle())return
+ const i=nextIdle.indexOf(Math.min(...nextIdle))
+ idleDelay=setTimeout(()=>playIdle(i),Math.max(nextIdle[i],quietUntil,lastIdle+450)-performance.now())
+}
+function playIdle(i){
+ if(!canIdle()||performance.now()<quietUntil)return scheduleIdle()
+ const el=idleParts[i],begin=performance.now(),duration=[175,195,780,860][i]
+ function animate(now){
+ let t=Math.max(0,(now-begin)/duration)
+ if(t>=1){
+ lastIdle=now;nextIdle[i]=now+[4100,5200,18400,15400][i]*(.75+Math.random()*.75)
+ scheduleIdle();return
+ }
+ const p=Math.sin(Math.PI*t)
+ if(i===2){
+ const x=Math.round(266+100*Math.cos(Math.PI*t)),y=Math.round(407-72*p)
+ el.setAttribute('d','M266 442Q'+(x+266)/2+' '+(413-54*p)+' '+x+' '+y+'l-14 -13Q'+(x+260)/2+' '+(402-54*p)+' 258 432Z')
+ el.setAttribute('fill',t<.5?'#fff7df':'#ffe2b0')
+ }
+ if(i===3)$('#pawTip').setAttribute('transform','translate(0 '+Math.round(-p*(13+6*Math.sin(t*4*Math.PI)))+')')
+ el.setAttribute('visibility','visible')
+ idleFrame=requestAnimationFrame(animate)
+ }
+ animate(begin)
+}
+function resetIdle(){
+ let start=performance.now()
+ nextIdle=[1800,3450,8500,12800].map(ms=>start+ms+Math.random()*520)
+ scheduleIdle()
+}
+document.addEventListener('visibilitychange',resetIdle)
+reduce.addEventListener('change',resetIdle)
+new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;resetIdle()}).observe(roomEl)
+resetIdle()
+
 const reactions=[0,0], poses=[$('#mePose'),$('#petPose')]
-function reactTo(who){
+function reactTo(who){quietUntil=performance.now()+2700;resetIdle();
  reactions[1-who]++;poses[1-who].setAttribute("visibility","hidden");if(who){clearTimeout(timer);$("output").textContent=""}
  const pose=poses[who],token=++reactions[who],rest=reduce.matches
  if(!who)hello()
@@ -236,7 +294,7 @@ function draw(){
  else if(sub===shop)s=shopping()
  else if(sub===my[0])s=head(sub)+'<input id=nick maxlength=20 value="'+esc(db.name)+'">'+btn('저장',"db.name=$('#nick').value.trim()||db.name;save();go(4)",'on')
  else if(sub===my[1])s=head(sub)+[E,T,D,...record,G,V,P].map(t=>'<div class=row><span class=grow>'+t+'</span>'+rows(t).length+'건</div>').join('')
- else if(sub===my[2])s=head(sub)+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.3 · Galmuri11</small>'
+ else if(sub===my[2])s=head(sub)+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.4 · Galmuri11</small>'
  else if(sub==='휴지통')s=head(sub)+list(db.rows.filter(r=>r.deleted&&!r.group))+'<small>직접 복원하거나 영구 삭제할 수 있어.</small>'
  else if(sub)s=collection()
  else if(!tab){page.innerHTML=panel('<div class=row>'+btn(today()+'　'+'일월화수목금토'[new Date().getDay()]+'요일 ›','day=today();go(1)','plain grow')+btn(main?dd(main):'＋ 디데이',main?jump(D,1):"edit(D)",'pill')+'</div>'+(main?btn(esc(main.title)+'　›','view('+main.id+')','plain'):'') )+agenda(today())+panel('<h2>바로가기</h2><div class=grid>'+[J,M,shop,V].map((t,i)=>btn(icon([0,1,4,6][i])+' '+t,jump(t,i<2?2:3),'')).join('')+'</div>');return}
