@@ -10,7 +10,21 @@ header[data-scene="2"] #light{background:radial-gradient(ellipse at 22% 31%,#ffe
 header[data-scene="3"] #light{background:radial-gradient(ellipse at 19% 45%,#ff8b456e,transparent 60%),linear-gradient(100deg,#fc74483b,#c3297b2b)}
 header #season{right:97px}header svg{width:22px;height:22px}#weatherMenu{position:absolute;z-index:3;right:9px;top:51px;padding:5px;background:#e5ecff;border:2px solid #172848;border-radius:8px;box-shadow:0 3px #14284d55}#weatherMenu:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:4px}#weatherMenu button{position:static;width:100px;height:44px;font-size:14px;border-radius:5px;border:1px solid #8597b5}#weatherMenu button[aria-pressed=true]{background:#182d54!important;color:white}#friends{position:absolute;pointer-events:none;left:39.96865%;top:43.75%;width:28.21317%;height:44.15761%}header .boy{padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}header .person{left:41%;top:45%;width:16%;height:42%;clip-path:polygon(0 0,100% 0,100% 28%,84% 40%,84% 76%,100% 81%,100% 100%,0 100%)}header .mascot{left:54.44%;top:56.76%;width:12%;height:29%;clip-path:polygon(21.34% 0,100% 0,100% 100%,21.34% 100%,21.34% 77%,0 70%,0 17%)}output{pointer-events:none;left:46%;top:27%;font-size:clamp(11px,3.2vw,14px);padding:4px 7px}.cal{grid-template-columns:repeat(7,minmax(0,1fr))}.cal small:first-child,.cal .sun,strong.sun{color:#bf374b}.cal small:nth-child(7),.cal .sat{color:#245cc1}.cal button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 0 0;line-height:18px;height:45px}.cal em{font:10px/13px sans-serif;white-space:nowrap;letter-spacing:-.6px}.cal .on.sun{color:#ffabb4}.cal .on.sat{color:#a2d3ff}.cal .dot:after{bottom:2px;background:currentColor}strong.sun{font-size:13px}.cal button{height:auto;min-height:48px;min-width:0;gap:1px;padding:3px 1px 5px}.cal .entry,.cal .extra{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 11px/16px -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.45px}.cal .entry{border-radius:4px;padding:0 2px;text-align:left;box-sizing:border-box}.sky{background:#dcecff;color:#174c91}.mint{background:#cef2e5;color:#135e4d}.rose{background:#ffe1e9;color:#993656}.lilac{background:#ece2ff;color:#614092}.cal .extra{font-size:10px;line-height:13px;color:#516580}.cal .on .extra{color:white}.cal .week{display:grid;grid-column:1/-1;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:3px;grid-template-rows:100%}.cal .week>*{grid-row:1}.cal .week .entry{pointer-events:none;z-index:1;align-self:start;width:auto;min-width:0;margin-inline:2px;padding:0 3px}.cal .week .fromPrev{border-radius:0 4px 4px 0;margin-left:0}.cal .week .toNext{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0}.cal .week .extra{position:absolute;bottom:2px;left:0}
 .cal-swipe{position:relative;overflow:hidden;touch-action:pan-y pinch-zoom}.cal-swipe>.cal{touch-action:pan-y pinch-zoom}.cal-swipe .cal-preview{position:absolute;inset:0 0 auto;pointer-events:none}.cal-swipe.dragging{user-select:none;-webkit-user-select:none}.cal-swipe.dragging>.cal{will-change:transform}
-</style><main><header><svg id="friends" viewBox="0 0 720 650" aria-hidden="true">
+
+/* Compact typography; keep form controls at 16px for mobile Safari. */
+body{font-size:15px}
+nav button{font-size:clamp(12px,3.6vw,15.5px)}
+h2{font-size:16px}h2 button,.strip button,label,.muted,#weatherMenu button{font-size:13px}
+small,footer{font-size:12px}
+.tiles button,.cal button{font-size:14px}
+p{font-size:15px}
+output{font-size:clamp(11px,3vw,13px)}
+/* Character-only visual scaling, with the existing SVG and touch regions aligned. */
+#charScale{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+header.compact-characters #friends{transform:scale(.92);transform-origin:50% 100%}
+header.compact-characters .person{left:42.046%;top:48.433%;width:14.72%;height:38.64%}
+header.compact-characters .mascot{left:54.411%;top:59.252%;width:11.04%;height:26.68%}
+</style><main><header><canvas id="charScale" aria-hidden="true"></canvas><svg id="friends" viewBox="0 0 720 650" aria-hidden="true">
 <g id="homewear" stroke-linejoin="round">
 <path fill="#fffdf4" stroke="#10112a" stroke-width="8" d="M201 300Q238 350 278 300L300 310 328 331 353 360 356 393 314 411 267 438 223 414 176 399 154 420 155 439Q117 438 121 483L86 482 66 461 66 427 86 389 115 343 156 312 177 299Z"/>
 <path fill="#d9ddee" d="M70 435L85 419 104 411 137 418 150 381 170 370 173 397 150 414 151 435 124 448 116 476 87 476 71 458ZM290 413L303 392 310 357 325 368 348 361 352 390Z"/>
@@ -69,7 +83,7 @@ header #season{right:97px}header svg{width:22px;height:22px}#weatherMenu{positio
 <path id="pawTip" d="M549 435L563 418L581 416L595 427L597 445L587 461L570 466L554 454" fill="#fff9f3" stroke="#170f22" stroke-width="10" stroke-linejoin="round"/>
 </g></g>
 </svg>
-<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.12 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
+<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.13 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
 <script>
 const $=s=>document.querySelector(s), box=$('#box'),names=['홈','내 달력','기록장','보관함','MY'],journal=['내 일기장','아무말 광장','Work','리뷰 노트'],store=['쇼핑리스트','소장품 도감','여행 기록','사진첩'],my=['내 프로필','활동 통계','환경설정'],shop=store[0],quest='요즘 가장 기다리는 일은?',pad=n=>String(n).padStart(2,'0'),date=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>date(new Date()),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const sky=$('#sky'),ctx=sky.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
@@ -439,7 +453,7 @@ function draw(){
  else if(sub===shop)s=shopping()
  else if(sub===my[0])s=head(sub)+'<input id=nick maxlength=20 value="'+esc(db.name)+'">'+btn('저장',"db.name=$('#nick').value.trim()||db.name;save();go(4)",'on')
  else if(sub===my[1])s=head(sub)+[E,T,D,...record,G,V,P].map(t=>'<div class=row><span class=grow>'+t+'</span>'+rows(t).length+'건</div>').join('')
- else if(sub===my[2])s=head(sub)+gButton()+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.12 · Galmuri11</small>'
+ else if(sub===my[2])s=head(sub)+gButton()+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.13 · Galmuri11</small>'
  else if(sub==='휴지통')s=head(sub)+list(db.rows.filter(r=>r.deleted&&!r.group))+'<small>직접 복원하거나 영구 삭제할 수 있어.</small>'
  else if(sub)s=collection()
  else if(!tab){page.innerHTML=panel('<div class=row>'+btn(today()+'　'+'일월화수목금토'[new Date().getDay()]+'요일 ›','day=today();go(1)','plain grow')+btn(main?dd(main):'＋ 디데이',main?jump(D,1):"edit(D)",'pill')+'</div>'+(main?btn(esc(main.title)+'　›','view('+main.id+')','plain'):'') )+agenda(today())+panel('<h2>바로가기</h2><div class=grid>'+[J,M,shop,V].map((t,i)=>btn(icon([0,1,4,6][i])+' '+t,jump(t,i<2?2:3),'')).join('')+'</div>');return}
@@ -688,7 +702,40 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gReady())
 setInterval(()=>{if(!document.hidden&&gReady())gQueue()},300000)
 
 startData()
-</script></html>
+</script>
+<script>
+/* Scale the embedded character area at display time; the source artwork stays intact. */
+(()=>{
+ const layer=document.getElementById('charScale'),header=layer.parentElement;
+ const source=new Image();
+ source.onload=()=>{
+  try{
+   const w=source.naturalWidth,h=source.naturalHeight,kx=w/638,ky=h/368;
+   const original=document.createElement('canvas');original.width=w;original.height=h;
+   const g=original.getContext('2d',{willReadFrequently:true});g.drawImage(source,0,0);
+   const old=g.getImageData(0,0,w,h).data;
+   const x0=Math.floor(242*kx),x1=Math.ceil(449*kx),y0=Math.floor(151*ky),y1=Math.ceil(339*ky);
+   layer.width=w;layer.height=h;
+   const ctx=layer.getContext('2d'),patch=ctx.createImageData(x1-x0,y1-y0);
+   const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+   const band=(v,a,b,c,d)=>smooth((v-a)/(b-a))*smooth((d-v)/(d-c));
+   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){
+    const px=x/kx,py=y/ky,weight=band(px,242,266,425,449)*band(py,151,180,323,339);
+    const sx=x+(x-345*kx)*(.08/.92)*weight,sy=y+(y-323*ky)*(.08/.92)*weight;
+    const ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy;
+    const a=(iy*w+ix)*4,b=a+4,d=a+w*4,e=d+4,j=((y-y0)*(x1-x0)+x-x0)*4;
+    for(let ch=0;ch<3;ch++)patch.data[j+ch]=Math.round((old[a+ch]*(1-fx)+old[b+ch]*fx)*(1-fy)+(old[d+ch]*(1-fx)+old[e+ch]*fx)*fy);
+    patch.data[j+3]=255;
+   }
+   ctx.putImageData(patch,x0,y0);
+   header.classList.add('compact-characters');
+  }catch(e){layer.hidden=true;console.warn('Character scale unavailable',e)}
+ };
+ const image=getComputedStyle(header).backgroundImage;
+ source.src=image.slice(5,-2);
+})();
+</script>
+</html>
 <!--Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)
 
 This font software is licensed under the SIL Open Font License, Version 1.1.
