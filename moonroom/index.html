@@ -67,7 +67,7 @@ header #season{right:97px}header svg{width:22px;height:22px}#weatherMenu{positio
 <path id="pawTip" d="M549 435L563 418L581 416L595 427L597 445L587 461L570 466L554 454" fill="#fff9f3" stroke="#170f22" stroke-width="10" stroke-linejoin="round"/>
 </g></g>
 </svg>
-<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.8 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
+<div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.9 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
 <script>
 const $=s=>document.querySelector(s), box=$('#box'),names=['홈','내 달력','기록장','보관함','MY'],journal=['내 일기장','아무말 광장','Work','리뷰 노트'],store=['쇼핑리스트','소장품 도감','여행 기록','사진첩'],my=['내 프로필','활동 통계','환경설정'],shop=store[0],quest='요즘 가장 기다리는 일은?',pad=n=>String(n).padStart(2,'0'),date=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>date(new Date()),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const sky=$('#sky'),ctx=sky.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
@@ -252,11 +252,11 @@ function startData(){
  draw();setInterval(remind,15000);remind()}
  }}
 let busy=false
-async function save(){
+async function save(remoteSave=false){
  if(busy)return;busy=true
  try{await new Promise((yes,no)=>{let tx=conn.transaction('state','readwrite'),obj=tx.objectStore('state'),q=obj.get(1);q.onsuccess=()=>{if((q.result?.rev||0)!==revision){tx.abort();return}db.rev=revision+1;obj.put(db,1)};tx.oncomplete=yes;tx.onabort=no})
  revision++;box.close();draw()
- }catch{alert('저장하지 못했어. 다른 탭에서 수정했거나 용량이 부족할 수 있어. 화면을 새로 열어 줘.');location.reload()}finally{busy=false}}
+ }catch{alert('저장하지 못했어. 다른 탭에서 수정했거나 용량이 부족할 수 있어. 화면을 새로 열어 줘.');location.reload()}finally{busy=false}if(remoteSave!==true)gQueue()}
 function go(t,s=''){tab=t;sub=s;trip=0;filter=query=mode='';box.close();draw();if(s)page.scrollIntoView();else scrollTo(0,0)}
 function dd(r){let n=Math.round((Date.parse(r.d)-Date.parse(today()))/86400000);return n?'D'+(n>0?'-':'+')+Math.abs(n):'D-Day'}
 function due(r){return r.type===D||r.type===V||r.pin}
@@ -373,11 +373,11 @@ function draw(){
  else if(sub===shop)s=shopping()
  else if(sub===my[0])s=head(sub)+'<input id=nick maxlength=20 value="'+esc(db.name)+'">'+btn('저장',"db.name=$('#nick').value.trim()||db.name;save();go(4)",'on')
  else if(sub===my[1])s=head(sub)+[E,T,D,...record,G,V,P].map(t=>'<div class=row><span class=grow>'+t+'</span>'+rows(t).length+'건</div>').join('')
- else if(sub===my[2])s=head(sub)+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.8 · Galmuri11</small>'
+ else if(sub===my[2])s=head(sub)+gButton()+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.9 · Galmuri11</small>'
  else if(sub==='휴지통')s=head(sub)+list(db.rows.filter(r=>r.deleted&&!r.group))+'<small>직접 복원하거나 영구 삭제할 수 있어.</small>'
  else if(sub)s=collection()
  else if(!tab){page.innerHTML=panel('<div class=row>'+btn(today()+'　'+'일월화수목금토'[new Date().getDay()]+'요일 ›','day=today();go(1)','plain grow')+btn(main?dd(main):'＋ 디데이',main?jump(D,1):"edit(D)",'pill')+'</div>'+(main?btn(esc(main.title)+'　›','view('+main.id+')','plain'):'') )+agenda(today())+panel('<h2>바로가기</h2><div class=grid>'+[J,M,shop,V].map((t,i)=>btn(icon([0,1,4,6][i])+' '+t,jump(t,i<2?2:3),'')).join('')+'</div>');return}
- else if(tab===1){page.innerHTML=calendar();return}
+ else if(tab===1){page.innerHTML=calendar().replace('</section>','<div style="text-align:center;margin-top:8px">'+gButton()+'</div></section>');return}
  else if(tab===2)s=head('기록장',btn('＋ 글쓰기','writing()'))+tiles(record,[0,1,5,9])+'<h2>최근 기록</h2>'+list(active().filter(r=>record.includes(r.type)).slice(0,3))
  else if(tab===3)s=head('보관함')+tiles(vault,[4,5,6,0])+['링크 모음','365일 문답','미래 편지',B].filter(t=>rows(t).length).map(t=>link(t,jump(t))).join('')
  else s=head('MY')+'<div class=row><div class=profile></div>'+esc(db.name)+'</div>'+my.map((t,i)=>link(icon([8,11,12][i])+'　'+t,jump(t))).join('')
@@ -390,8 +390,8 @@ function search(){
 }
 function removeRow(id){let r=find(id);if(!confirm('휴지통으로 옮길까?'+(r.type===V?' 여행 하위 기록도 함께 이동해.':'')))return;r.deleted=true;active().filter(v=>v.parent===id).forEach(v=>{v.deleted=true;v.group=id});if(trip===id)trip=0;save()}
 function restore(id,erase){if(erase&&!confirm('이 기록은 복구할 수 없어. 영구 삭제할까?'))return
- if(!erase&&find(id).parent&&find(find(id).parent)?.deleted)return alert('여행을 먼저 복원해 줘.');if(erase)db.rows=db.rows.filter(r=>r.id!==id&&r.parent!==id)
- else db.rows.filter(r=>r.id===id||r.group===id).forEach(r=>{if(r.parent&&find(r.parent)?.deleted&&r.parent!==id)return;r.deleted=false;r.group=0})
+ if(!erase&&find(id).parent&&find(find(id).parent)?.deleted)return alert('여행을 먼저 복원해 줘.');if(erase&&gc.map?.[id]){gc.removed??={};gc.removed[id]=true;gStore()}if(erase)db.rows=db.rows.filter(r=>r.id!==id&&r.parent!==id)
+ else db.rows.filter(r=>r.id===id||r.group===id).forEach(r=>{if(r.parent&&find(r.parent)?.deleted&&r.parent!==id)return;if(r.type===E)r.googleKey=crypto.randomUUID().replaceAll("-","");r.deleted=false;r.group=0})
  save()}
 function zoom(id,i){let a=pic(find(id));modal('사진 '+(i+1)+' / '+a.length,'<img class=big src="'+a[i]+'">'+btn('이전','zoom('+id+','+(i+a.length-1)%a.length+')')+btn('기록 보기','view('+id+')')+btn('다음','zoom('+id+','+(i+1)%a.length+')'))}
 function view(id){
@@ -411,7 +411,7 @@ function edit(t,id,init={}){
  s+=f('d',has(E,A)?'시작일':has(V)?'출발일':has(T)?'기한 (선택)':has(D)?'기준일':'날짜','date',has(T)?'':'required')
  if(has(E,A))s+=f('end','종료일','date','required')
  if(has(V))s+=f('end','귀국일','date','required')+f('budget','예산','number','min=0')
- if(has(E,A,T))s+=f('time','시간 (선택)','time')+select('alarm','알림',['없음','시작 시간','10분 전','30분 전','1시간 전','하루 전'])+'<small>이 화면을 열어둔 동안 표시해. 일정 상세에서 .ics 파일도 받을 수 있어.</small>'
+ if(has(E,A,T))s+=f('time','시간 (선택)','time')+select('alarm','알림',['없음','시작 시간','10분 전','30분 전','1시간 전','하루 전'])+(t===E?'<small>Google 동기화 완료 후에는 앱에서도 알림을 받을 수 있어. 연결 전에는 이 화면을 열어 둬야 해.</small>':'<small>이 화면을 열어둔 동안 표시해.</small>')
  if(has(E,T)&&!prev)s+=select('repeat','반복 등록',['한 번','매일','매주','매월','매년'])+f('count','총 횟수 · 각 항목은 개별 수정','number','min=2 max=100 placeholder="2"')
  if(has(T))s+=check('important','중요')+check('calendar','달력에도 표시')
  if(has(E,A))s+=check('pin','디데이로 등록')
@@ -479,6 +479,151 @@ function ics(id){let r=find(id),u=s=>String(s||'').replace(/\\/g,'\\\\').replace
  }
  if(r.alarm in minutes)lines.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+u(r.title),'TRIGGER:-PT'+minutes[r.alarm]+'M','END:VALARM')
  lines.push('END:VEVENT','END:VCALENDAR','');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar'}));a.download='MoonRoom-'+d+'.ics';a.click()}
+const gKey='moonroom.gcal1',gScope='https://www.googleapis.com/auth/calendar.app.created'
+let gc=JSON.parse(localStorage.getItem(gKey)||'{}'),gToken='',gUntil=0,gRunning=false,gAgain=false,gMsg='',gTimer
+function gStore(){localStorage.setItem(gKey,JSON.stringify(gc))}
+function gReady(){return gToken&&Date.now()<gUntil}
+function gLabel(){return gMsg||(gc.enabled?'Google 재연결 필요':gc.client?'Google 연결하기':'Google 캘린더 설정')}
+function gStatus(msg){gMsg=msg;for(const el of document.querySelectorAll('[data-gstatus]'))el.textContent=gLabel()}
+function gButton(){return btn('<span data-gstatus>'+esc(gLabel())+'</span>','gPanel()','soft')}
+function gPanel(){
+ const link=(path,label)=>'<a target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/'+path+'">'+label+' ↗</a>'
+ modal('Google 캘린더','<small data-gstatus>'+esc(gLabel())+'</small>'+
+ (!gc.client?'<p>처음 한 번만 설정해 줘. 결제 계정과 무료 체험은 필요 없어.</p><ol><li>'+link('projectcreate','새 프로젝트')+'를 만들고 결제 계정 없이 Standard 등급을 유지해 줘.</li><li>'+link('apis/library/calendar-json.googleapis.com','Google Calendar API')+'를 사용 설정해 줘.</li><li>'+link('auth/overview','Google Auth Platform')+'에서 앱 이름을 달빛 방으로 설정하고 외부 테스트 사용자에 내 이메일을 추가해 줘.</li><li>'+link('auth/clients','클라이언트 만들기')+'에서 웹 애플리케이션을 선택하고 승인된 JavaScript 원본에 아래 주소를 등록해 줘.</li></ol><input readonly onclick="this.select()" value="'+location.origin+'"><label>웹 클라이언트 ID<input id=gClient placeholder="…apps.googleusercontent.com" autocomplete=off></label><small>클라이언트 보안 비밀번호는 입력하지 마.</small>'+btn('이 브라우저에 설정 저장','gSetup()','row on'):
+ '<p>달빛 방 전용 캘린더에 일반 일정의 제목, 날짜, 시간, 장소, 알림만 동기화해. 메모와 사진은 보내지 않아.</p><small>한국 시간 기준 · 종료 시간이 없는 시간 일정은 기본 1시간이야. 구글에서 만든 반복 일정과 초대 일정은 제외돼. 아이폰에서 Google Calendar 알림을 허용해 줘.</small>'+
+ (gReady()?btn('지금 동기화','box.close();gSync()','row on'):btn(gc.calendar?'Google 재연결':'Google 로그인 후 전용 캘린더 만들기','gLogin()','row on'))+
+ (gc.enabled?btn('이 브라우저에서 동기화 중지','gStop()','row'):'')+
+ (!gc.calendar?btn('클라이언트 ID 다시 설정','gReset()','row'):'')))
+ if(gc.client&&!window.google?.accounts&&!$('#gSdk')){
+  const s=document.createElement('script');s.id='gSdk';s.src='https://accounts.google.com/gsi/client'
+  s.onerror=()=>{s.remove();gStatus('Google 로드 실패 · 다시 열어 줘')};document.head.append(s)
+ }
+}
+function gSetup(){
+ const v=$('#gClient').value.trim()
+ if(!/^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(v))return alert('웹 클라이언트 ID를 확인해 줘.')
+ gc.client=v;gStore();gStatus('');gPanel()
+}
+function gStop(){if(gRunning)return alert('동기화가 끝난 뒤 다시 시도해 줘.');gc.enabled=false;gToken='';clearTimeout(gTimer);gStore();gStatus('동기화 중지됨');box.close();draw()}
+function gReset(){if(!gc.calendar&&!gRunning){gc={};gToken='';gStore();gStatus('');gPanel()}}
+function gLogin(){
+ if(!window.google?.accounts)return gStatus('Google 준비 중 · 잠시 후 다시 눌러 줘')
+ if(gRunning)return
+ const fail=()=>gStatus('Google 연결 미완료 · 다시 시도')
+ google.accounts.oauth2.initTokenClient({client_id:gc.client,scope:gScope,include_granted_scopes:false,error_callback:fail,callback:async res=>{
+ if(!res.access_token||!res.scope?.split(' ').includes(gScope))return fail()
+ gToken=res.access_token;gUntil=Date.now()+res.expires_in*1000-30000
+ clearTimeout(gTimer);gTimer=setTimeout(()=>{gToken='';gStatus('Google 재연결 필요')},gUntil-Date.now())
+ if(!gc.calendar){
+ if(!confirm('달빛 방 전용 캘린더를 만들고 기존 일반 일정 '+rows(E).length+'건과 앞으로 저장할 일반 일정을 동기화할까?')){gToken='';return fail()}
+ gRunning=true
+ try{
+ const cal=await gApi('','POST',{summary:'달빛 방',timeZone:'Asia/Seoul'})
+ gc.calendar=cal.id;gc.device=crypto.randomUUID().replaceAll('-','');gc.map={};gStore()
+ }catch(e){gToken='';return gError(e)}finally{gRunning=false}
+ }
+ gc.enabled=true;gStore();box.close();gSync()
+ }}).requestAccessToken({prompt:'select_account'})
+}
+async function gApi(path,method='GET',body,etag){
+ if(!gReady())throw 401
+ const headers={Authorization:'Bearer '+gToken}
+ if(body)headers['Content-Type']='application/json'
+ if(etag)headers['If-Match']=etag
+ const res=await fetch('https://www.googleapis.com/calendar/v3/calendars'+path,{method,headers,body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)})
+ if(!res.ok)throw res.status
+ return res.status===204?null:res.json()
+}
+function gError(e){
+ if([401,403,404].includes(e))gToken=''
+ gStatus(({401:'Google 재연결 필요',403:'권한 또는 사용 한도 확인 · 재연결',404:'전용 캘린더 계정 확인 · 재연결',412:'변경 충돌 · 다시 동기화',429:'사용 한도 도달 · 나중에 재시도'})[e]||'동기화 미완료 · 다시 시도')
+}
+const gShift=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10)
+function gBody(r){
+ let start={date:r.d},end={date:gShift(lastDay(r),1)}
+ if(r.time){
+ const stamp=r.d+'T'+r.time+':00+09:00'
+ start={dateTime:stamp,timeZone:'Asia/Seoul'}
+ end={dateTime:lastDay(r)>r.d?gShift(lastDay(r),1)+'T00:00:00+09:00':new Date(Date.parse(stamp)+3600000).toISOString(),timeZone:'Asia/Seoul'}
+ }
+ return {summary:r.title,location:r.place||'',start,end,reminders:{useDefault:false,overrides:r.time&&Object.hasOwn(minutes,r.alarm)?[{method:'popup',minutes:minutes[r.alarm]}]:[]}}
+}
+function gRead(x){
+ const kst=(dt,n=0)=>new Date(Date.parse(dt)+32400000+n).toISOString()
+ const d=x.start.date||kst(x.start.dateTime).slice(0,10),time=x.start.date?'':kst(x.start.dateTime).slice(11,16)
+ const end=x.end.date?gShift(x.end.date,-1):kst(x.end.dateTime,-1).slice(0,10)
+ const pop=x.reminders?.overrides?.find(v=>v.method==='popup')
+ return {d,time,end,title:x.summary||'제목 없음',place:x.location||'',alarm:Object.keys(minutes).find(k=>minutes[k]===pop?.minutes)||'없음',notified:false}
+}
+function gHash(r){return JSON.stringify(gBody(r))}
+function gQueue(){
+ if(!gc.enabled)return
+ if(!gReady())return gStatus('Google 재연결 필요')
+ if(gRunning){gAgain=true;return}
+ gSync()
+}
+async function gSync(){
+ if(!gc.enabled||gRunning||!gReady())return
+ if(localStorage.getItem(gKey)&&JSON.parse(localStorage.getItem(gKey)).device!==gc.device)return gStatus('새로고침 후 연결해 줘')
+ if(busy||box.open){gAgain=true;return}
+ gRunning=true;gAgain=false;gStatus('Google 동기화 중…')
+ const rev=revision,path='/'+encodeURIComponent(gc.calendar)+'/events',remote=new Map(),changes=[],next=structuredClone(gc.map)
+ let conflict=0,token=''
+ try{
+ do{
+ const result=await gApi(path+'?maxResults=2500&showDeleted=false&pageToken='+encodeURIComponent(token))
+ for(const ev of result.items||[])if(ev.status!=='cancelled')remote.set(ev.id,ev)
+ token=result.nextPageToken
+ }while(token)
+ const supported=x=>!x.recurrence&&!x.recurringEventId&&!x.attendees?.length&&(!x.eventType||x.eventType==='default')&&x.start&&x.end
+ const known=new Set(Object.values(gc.map).map(v=>v.id))
+ const current=()=>!busy&&!box.open&&rev===revision
+ let id=Date.now()
+ for(const x of remote.values()){
+ if(known.has(x.id)||x.id.startsWith(gc.device)||!supported(x))continue
+ while(find(id))id++
+ const r={id:id++,type:E,note:'',...gRead(x)}
+ changes.push(()=>db.rows.push(r));next[r.id]={id:x.id,tag:x.etag,hash:gHash(r)}
+ }
+ const local=new Map(rows(E).map(r=>[String(r.id),r]))
+ for(const key of new Set([...Object.keys(gc.map),...local.keys()])){
+ if(!current()){gAgain=true;return}
+ const r=local.get(key),old=gc.map[key],gid=old?.id||gc.device+(r.googleKey||String(key)),url=path+'/'+encodeURIComponent(gid)
+ let x=remote.get(gid)
+ if(x&&!supported(x)){conflict++;continue}
+ if(!r){
+ if(!find(Number(key))?.deleted&&!gc.removed?.[key]){conflict++;continue}
+ if(x&&old.tag!==x.etag){conflict++;continue}
+ if(x)await gApi(url,'DELETE',undefined,x.etag)
+ delete next[key];continue
+ }
+ const hash=gHash(r),dirty=old&&old.hash!==hash
+ if(!x&&old){
+ if(dirty){conflict++;continue}
+ changes.push(()=>r.deleted=true);delete next[key];continue
+ }
+ if(!x){
+ x=await gApi(path,'POST',{...gBody(r),id:gid})
+ }else if(!old||old.tag!==x.etag){
+ if(dirty){conflict++;continue}
+ if(old){const patch=gRead(x);changes.push(()=>Object.assign(r,patch));next[key]={id:gid,tag:x.etag,hash:gHash({...r,...patch})};continue}
+ }else if(dirty){
+ const patch=gBody(r),prev=JSON.parse(old.hash)
+ for(const k of Object.keys(patch))if(JSON.stringify(prev[k])===JSON.stringify(patch[k])&&!(k==='end'&&JSON.stringify(prev.start)!==JSON.stringify(patch.start)))delete patch[k]
+ x=await gApi(url,'PATCH',patch,x.etag)
+ }
+ next[key]={id:gid,tag:x.etag,hash}
+ }
+ if(!current()){gAgain=true;return}
+ if(changes.length){changes.forEach(fn=>fn());await save(true)}
+ gc.map=next;gStore()
+ gStatus(conflict?'동기화 보류 '+conflict+'건 · 양쪽 변경 확인':'Google 동기화 완료 · '+new Date().toTimeString().slice(0,5))
+ }catch(e){gError(e)}finally{gRunning=false;if(gAgain&&!box.open&&!busy)setTimeout(gQueue,100)}
+}
+box.addEventListener('close',()=>{if(gAgain&&!busy)gQueue()})
+window.addEventListener('online',gQueue)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&gReady())gQueue()})
+
 startData()
 </script></html>
 <!--Copyright (c) 2019–2025 Lee Minseo (quiple@quiple.dev)
