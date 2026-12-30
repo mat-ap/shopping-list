@@ -934,6 +934,9 @@ const idNew=()=>{let n=Date.now();while(find(n))n++;return n};
 const href=(url,label)=>/^https?:\/\//i.test(url||'')?'<a class="plain" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>':'';
 const maps=r=>href(r.mapUrl||'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.place||r.title),'지도');
 const getTrips=()=>rows(V).slice().sort((a,b)=>String(b.d).localeCompare(String(a.d)));
+ const isOriginalTokyo=r=>!!r&&(String(r.url||'').replace(/\/$/,'')===TOKYO||(/도쿄|tokyo/i.test(r.title||'')&&r.d==='2026-11-08'));
+ const cardTrips=()=>{const a=getTrips();return a.some(isOriginalTokyo)?a:[...a,{title:'도쿄 여행',d:'2026-11-08',end:'2026-11-12',cat:'일본',url:TOKYO,externalTokyo:true}].sort((a,b)=>String(b.d).localeCompare(String(a.d)))};
+ window.mrOpenTokyo=()=>window.open(TOKYO,'_blank','noopener,noreferrer');
 const tStatus=r=>r.d>today()?'여행 예정':(r.end||r.d)<today()?'여행 완료':'여행 중';
 const totalBy=(items)=>{const totals={};for(const x of items){const u=unitOf(x.unit);totals[u]=(totals[u]||0)+amount(x.cost)}return totals};
 const expenseRows=id=>[...by(X,id),...by(A,id).filter(r=>amount(r.transportCost)>0).map(r=>({...r,title:'교통 · '+r.title,cost:r.transportCost,unit:r.transportUnit||find(id)?.unit||'₩',cat:'교통',transport:true}))];
@@ -945,7 +948,7 @@ const matching=(a)=>selectedDate?a.filter(r=>r.d===selectedDate):a;
 const order=(a,b)=>String(a.d).localeCompare(String(b.d))||(Number(a.tripOrder??1e12)-Number(b.tripOrder??1e12))||String(a.time||'').localeCompare(String(b.time||''));
 const titleField=(r)=>esc(r.title||'제목 없음');
 function tripCards(){
- const trips=getTrips().filter(r=>[r.title,r.note,r.cat].join(' ').toLowerCase().includes(searchTrip.toLowerCase()));
+ const trips=cardTrips().filter(r=>[r.title,r.note,r.cat].join(' ').toLowerCase().includes(searchTrip.toLowerCase()));
  return head(V,tripBtn('＋ 새 여행',"edit('"+V+"')"))+
  '<input type=search aria-label="여행 검색" placeholder="여행 검색" value="'+esc(searchTrip)+'" oninput="mrTravelSearch(this.value)">'+
  '<div id=mr-trip-cards>'+tripCardList(trips)+'</div>'+
@@ -953,12 +956,12 @@ function tripCards(){
  tripBtn('도쿄 여행 가져오기','mrTokyo()','soft')+' '+href(TOKYO,'기존 도쿄 사이트')+'</div>';
 }
 function tripCardList(trips){
- return trips.map(r=>{const a=by(A,r.id),x=expenseRows(r.id),p=pic(r)[0];return '<div class=card style="margin:10px 0">'+
+ return trips.map(r=>{if(r.externalTokyo)return '<div class=card style="margin:10px 0"><div class=row><span class=pill>'+tStatus(r)+'</span><small>'+esc(r.d)+' ~ '+esc(r.end)+'</small></div>'+tripBtn('<strong>도쿄 여행</strong><small>기존 여행 사이트 ↗</small>','mrOpenTokyo()','row')+'</div>';const a=by(A,r.id),x=expenseRows(r.id),p=pic(r)[0];return '<div class=card style="margin:10px 0">'+
  (validPhoto(p)?'<img alt="" referrerpolicy="no-referrer" src="'+esc(p)+'" style="width:100%;max-height:150px;object-fit:cover;border-radius:6px">':'')+
  '<div class=row><span class=pill>'+tStatus(r)+'</span><small>'+esc(r.d)+' ~ '+esc(r.end||r.d)+'</small></div>'+
- tripBtn('<strong>'+titleField(r)+'</strong><small>방문 '+a.filter(v=>v.ok).length+'/'+a.length+' · '+totalLabel(totalBy(x))+'</small>','openTrip('+r.id+')','row')+'</div>'}).join('')||'<p class=muted>등록한 여행이 없어.</p>';
+ tripBtn('<strong>'+titleField(r)+'</strong><small>방문 '+a.filter(v=>v.ok).length+'/'+a.length+' · '+totalLabel(totalBy(x))+'</small>',(isOriginalTokyo(r)?'mrOpenTokyo()':'openTrip('+r.id+')'),'row')+'</div>'}).join('')||'<p class=muted>등록한 여행이 없어.</p>';
 }
-window.mrTravelSearch=v=>{searchTrip=v;const el=document.getElementById('mr-trip-cards');if(el)el.innerHTML=tripCardList(getTrips().filter(r=>[r.title,r.note,r.cat].join(' ').toLowerCase().includes(v.toLowerCase())))};
+window.mrTravelSearch=v=>{searchTrip=v;const el=document.getElementById('mr-trip-cards');if(el)el.innerHTML=tripCardList(cardTrips().filter(r=>[r.title,r.note,r.cat].join(' ').toLowerCase().includes(v.toLowerCase())))};
 window.mrTokyo=()=>{
  const existing=getTrips().find(r=>/도쿄|tokyo/i.test(r.title)&&r.d==='2026-11-08');
  if(existing){openTrip(existing.id);section='가져오기';draw();return}
@@ -998,7 +1001,7 @@ function importPanel(r){return '<h2>기록 가져오기</h2><p>CSV 또는 여행
  '<div class=row>'+tripBtn('여행 백업 JSON','mrTripExport()','soft')+' '+href(r.url||TOKYO,'기존 사이트 열기')+'</div><p class=muted>다른 사이트에 브라우저로 저장한 기록은 자동으로 읽지 못해. 원래 사이트에서 내보낸 파일을 선택해 줘.</p>'}
 collection=function(){return sub===V?tripCards():old.collection()};
 openTrip=function(id){section='일정';selectedDate='';return old.openTrip(id)};
-go=function(t,s=''){if(s===V){window.open(TOKYO,'_blank','noopener,noreferrer');return}return old.go(t,s)};
+go=function(t,s=''){if(s===V)searchTrip='';return old.go(t,s)};
 tripPage=function(){
  const r=find(trip);if(!r||r.deleted)return old.collection();
  let a=by(A),l=by(L),x=expenseRows(trip);
