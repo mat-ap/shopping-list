@@ -281,7 +281,7 @@ function due(r){return r.type===D||r.type===V||r.pin}
 function dlist(){return active().filter(due).sort((a,b)=>Number(b.id===db.star)-Number(a.id===db.star)||(a.d<today())-(b.d<today())||a.d.localeCompare(b.d))}
 function toggle(id){let r=find(id);r.ok=!r.ok;save()}
 function acts(r){return [T,L,B].includes(r.type)}
-function info(r){return [r.time,r.cat,r.mood,r.rating?'★ '+r.rating:'',r.qty?'× '+r.qty:'',r.cost?r.unit+num(r.cost):'',r.place].filter(Boolean).join(' · ')}
+function info(r,withPlace=true){return [r.time,r.cat,r.mood,r.rating?'★ '+r.rating:'',r.qty?'× '+r.qty:'',r.cost?r.unit+num(r.cost):'',withPlace?r.place:''].filter(Boolean).join(' · ')}
 function list(a,dates=true){return a.map(r=>'<div class=row>'+(acts(r)?btn(r.ok?'☑':'☐','toggle('+r.id+')','plain check'):'')+(pic(r).length?'<img class=thumb referrerpolicy="no-referrer" src="'+esc(pic(r)[0])+'">':'')+btn(esc(r.type==='미래 편지'&&r.d>today()?'도착 예정 편지':r.title||r.note.slice(0,43))+'<small>'+esc([dates||lastDay(r)>r.d?period(r):'',info(r)].filter(Boolean).join(' · '))+'</small>','view('+r.id+')','plain grow '+(r.ok?'done':''))+(due(r)?'<span class=pill>'+dd(r)+'</span>':'')+'</div>').join('')||'<div class=muted>등록한 항목이 없어.</div>'}
 function events(){return active().filter(r=>[E,V,D,A].includes(r.type)||r.pin||r.calendar)}
 function agenda(d){return [E,T].map(t=>{let a=(t===E?events().filter(r=>r.type!==T):rows(T)).filter(r=>occurs(r,d)).sort((a,b)=>!!a.ok-!!b.ok||(a.time||'').localeCompare(b.time||''));return panel('<h2><span class=grow>'+btn((tab?'':'오늘의 ')+t+' ›',jump(t,1))+'</span>'+(t===T?'<small>'+a.filter(r=>r.ok).length+'/'+a.length+'</small>':'')+add(t)+'</h2>'+list(a,false))}).join('')}
@@ -476,12 +476,35 @@ function restore(id,erase){if(erase&&!confirm('이 기록은 복구할 수 없�
  else db.rows.filter(r=>r.id===id||r.group===id).forEach(r=>{if(r.parent&&find(r.parent)?.deleted&&r.parent!==id)return;if(r.type===E)r.googleKey=crypto.randomUUID().replaceAll("-","");r.deleted=false;r.group=0})
  save()}
 function zoom(id,i){let a=pic(find(id));modal('사진 '+(i+1)+' / '+a.length,'<img class=big referrerpolicy="no-referrer" src="'+esc(a[i])+'">'+btn('이전','zoom('+id+','+(i+a.length-1)%a.length+')')+btn('기록 보기','view('+id+')')+btn('다음','zoom('+id+','+(i+1)%a.length+')'))}
+function mrMapUrls(place){
+ const q=encodeURIComponent(String(place??'').trim());
+ return {naver:'https://map.naver.com/p/search/'+q,google:'https://www.google.com/maps/search/?api=1&query='+q,naverApp:'nmap://search?query='+q+'&appname='+encodeURIComponent(location.hostname)}
+}
+function mrOpenNaverMap(event,link){
+ if(!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))return;
+ if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();
+ const fallback=link.href,app=link.dataset.app;
+ let timer;
+ const cancel=()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',hidden);window.removeEventListener('pagehide',cancel)};
+ const hidden=()=>{if(document.hidden)cancel()};
+ document.addEventListener('visibilitychange',hidden);
+ window.addEventListener('pagehide',cancel,{once:true});
+ timer=setTimeout(()=>{cancel();if(!document.hidden)location.assign(fallback)},1800);
+ try{location.assign(app)}catch{cancel();location.assign(fallback)}
+}
+function mrCalendarMap(r){
+ const place=String(r.place??'').trim();
+ if(r.type!==E||!place)return '';
+ const u=mrMapUrls(place);
+ return '<details class="mrCalendarMap"><summary style="cursor:pointer;overflow-wrap:anywhere;padding:10px 2px;color:inherit"><small>장소</small> '+esc(place)+' <small>지도 열기 ↗</small></summary><div class="grid" style="margin:4px 0 10px"><a class="plain" style="display:block;text-align:center;border:1px solid #c0cee5;border-radius:6px;padding:10px;color:inherit" href="'+esc(u.naver)+'" data-app="'+esc(u.naverApp)+'" target="_blank" rel="noopener noreferrer" onclick="mrOpenNaverMap(event,this)">네이버 지도 ↗</a><a class="plain" style="display:block;text-align:center;border:1px solid #c0cee5;border-radius:6px;padding:10px;color:inherit" href="'+esc(u.google)+'" target="_blank" rel="noopener noreferrer">구글맵 ↗</a></div></details>'
+}
 function view(id){
  let r=find(id)
  if(r.deleted)return modal('휴지통',esc(r.title)+'<div class=grid>'+btn('복원','restore('+id+',false)','on')+btn('영구 삭제','restore('+id+',true)','red')+'</div>')
  if(r.type===V){if(tab!==3){tab=3;sub=V}return openTrip(id)}
  if(r.type==='미래 편지'&&r.d>today())return modal('미래 편지',r.d+'에 도착해.')
- modal(r.type,'<h3>'+esc(r.title)+'</h3><small>'+esc([period(r),info(r),r.tags,r.again].filter(Boolean).join(' · '))+'</small><p>'+esc(r.note)+'</p>'+(r.url&&/^https?:\/\//.test(r.url)?'<a href="'+esc(r.url)+'" target=_blank rel=noopener>링크 열기 ↗</a>':'')+'<div class=photos>'+pic(r).map((v,i)=>btn('<img referrerpolicy="no-referrer" src="'+esc(v)+'">','zoom('+id+','+i+')','')).join('')+'</div>'+(due(r)?btn(db.star===id?'대표 해제':'홈 대표로 지정','db.star=db.star==='+id+'?0:'+id+';save()','row'):'')+([E,A].includes(r.type)?btn('캘린더 파일 받기 (.ics)','ics('+id+')','row'):'')+(r.type===M?btn('할 일로 복사','edit(T,0,{title:find('+id+').title,note:find('+id+').note})','row'):'')+'<div class=grid>'+btn('수정','edit(null,'+id+')','on')+btn('삭제','removeRow('+id+')','red')+'</div>')
+ modal(r.type,'<h3>'+esc(r.title)+'</h3><small>'+esc([period(r),info(r,r.type!==E),r.tags,r.again].filter(Boolean).join(' · '))+'</small>'+mrCalendarMap(r)+'<p>'+esc(r.note)+'</p>'+(r.url&&/^https?:\/\//.test(r.url)?'<a href="'+esc(r.url)+'" target=_blank rel=noopener>링크 열기 ↗</a>':'')+'<div class=photos>'+pic(r).map((v,i)=>btn('<img referrerpolicy="no-referrer" src="'+esc(v)+'">','zoom('+id+','+i+')','')).join('')+'</div>'+(due(r)?btn(db.star===id?'대표 해제':'홈 대표로 지정','db.star=db.star==='+id+'?0:'+id+';save()','row'):'')+([E,A].includes(r.type)?btn('캘린더 파일 받기 (.ics)','ics('+id+')','row'):'')+(r.type===M?btn('할 일로 복사','edit(T,0,{title:find('+id+').title,note:find('+id+').note})','row'):'')+'<div class=grid>'+btn('수정','edit(null,'+id+')','on')+btn('삭제','removeRow('+id+')','red')+'</div>')
 }
 function photoURL(value){
  try{const raw=String(value??'').trim();if(!/^https?:\/\//i.test(raw))return '';const u=new URL(raw);return u.hostname&&!u.username&&!u.password?u.href:''}catch{return ''}
