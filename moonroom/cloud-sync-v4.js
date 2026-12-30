@@ -250,7 +250,7 @@
   // been pulled from the account. Never publish a stale device's calendar.
   window.mrCloudBlocksCalendar=()=>!ready||failed||waiting||running||pending;
   window.mrCloudCalendarReady=()=>{if(cloudCal&&gc.calendar===cloudCal.calendar){applying=true;try{applyCal(cloudCal)}finally{applying=false}}queue(true)};
-  window.mrCloudButton=()=>btn('<span data-mr-cloud>'+esc(msg)+'</span>','mrCloudPanel()','soft');
+  window.mrCloudButton=()=>btn('<span data-mr-cloud>'+esc(msg)+'</span>','mrCloudPanel()','soft')+btn('새로고침','location.reload()','row');
   window.mrCloudPanel=()=>modal('자동 동기화','<p data-mr-cloud>'+esc(msg)+'</p><small>같은 Google 계정으로 로그인하면 모바일·PC의 일정, 기록, 여행, 사진과 설정이 하나의 공통 데이터베이스에 자동으로 저장돼. 오프라인 기록은 다시 연결될 때 반영돼.</small>'+(user?btn('동기화 전 백업 받기','mrCloudBackup()','row'):'<p>새 기기에서는 처음 한 번만 Google 로그인해 줘.</p>'+btn('Google 계정으로 로그인','box.close();mrCloudLogin()','row on'))+'<small>기존 개인 쇼핑리스트 및 Google 캘린더 연결키는 별도로 유지돼. 달빛 방 전용 Firebase Spark 무료 요금제를 사용하고, 무료 한도에 도달하면 기기에 보관해.</small>');
   window.mrCloudLogin=login;window.mrCloudBackup=backup;
   window.mrCloudRetry=()=>{offlineView=false;closeGate();if(user){status('공통 기록 불러오는 중…');queue(true)}else if(!loaded){started=false;boot()}else gateUI('Google 로그인 필요','login')};
