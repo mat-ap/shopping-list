@@ -488,6 +488,73 @@ function photoURL(value){
 function validPhoto(value){return typeof value==='string'&&(/^data:image\/(?:jpeg|png|webp|gif|avif);base64,/i.test(value)||!!photoURL(value))}
 function loadPhotoURL(url){return new Promise((resolve,reject)=>{const img=new Image();let timer=setTimeout(()=>finish(false),12000);function finish(ok){clearTimeout(timer);img.onload=img.onerror=null;ok?resolve(url):reject(Error('이미지를 불러올 수 없어. 직접 이미지 주소를 확인해 줘.'))}img.referrerPolicy='no-referrer';img.onload=()=>finish(img.naturalWidth>0);img.onerror=()=>finish(false);img.src=url})}
 function jpg(file){return new Promise((yes,no)=>{let img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{let c=document.createElement('canvas'),k=Math.min(1,1440/Math.max(img.width,img.height));c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);yes(c.toDataURL('image/jpeg',.84))};img.onerror=no;img.src=url})}
+// Kakao local place suggestions; existing place field remains the only saved value.
+let mrPlaceSDK, mrPlaceBlocked=false,mrPlaceRequests=0;
+function mrLoadPlaceSDK(){
+ if(mrPlaceBlocked)return Promise.reject(new Error('unavailable'));
+ if(mrPlaceSDK)return mrPlaceSDK;
+ mrPlaceSDK=new Promise((resolve,reject)=>{
+  let done=false;
+  const finish=(value)=>{if(done)return;done=true;clearTimeout(timer);if(value)resolve(value);else{mrPlaceBlocked=true;reject(new Error('unavailable'))}};
+  const timer=setTimeout(()=>finish(null),10000);
+  const ready=()=>{try{if(window.kakao?.maps?.services?.Places)finish(window.kakao.maps.services);else window.kakao.maps.load(()=>finish(window.kakao?.maps?.services?.Places?window.kakao.maps.services:null))}catch{finish(null)}};
+  if(window.kakao?.maps){ready();return}
+  const script=document.createElement('script');script.async=true;
+  script.src='https://dapi.kakao.com/v2/maps/sdk.js?appkey=9683d10c3186f8c225557f9425f74aae&libraries=services&autoload=false';
+  script.onload=ready;script.onerror=()=>finish(null);document.head.append(script);
+ });
+ return mrPlaceSDK;
+}
+function mrAttachPlaceSearch(form){
+ const input=form.querySelector('[name=place]');if(!input)return;
+ input.autocomplete='off';input.placeholder='장소명 또는 주소 검색 / 직접 입력';
+ const panel=document.createElement('div'),status=document.createElement('small'),results=document.createElement('div');
+ status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ panel.style.marginTop='-6px';results.style.cssText='display:grid;gap:4px;max-height:210px;overflow:auto;';
+ panel.append(status,results);input.closest('label').after(panel);
+ let timer,revision=0,composing=false,selected='';
+ const current=(n,q)=>form.isConnected&&box.open&&n===revision&&input.value.trim()===q;
+ function clear(){clearTimeout(timer);revision++;results.replaceChildren();status.textContent=''}
+ function schedule(){
+  clear();const q=input.value.trim();
+  if(composing||q.length<2||q===selected)return;
+  if(mrPlaceBlocked||mrPlaceRequests>=100){status.textContent='장소 검색을 사용할 수 없어. 직접 입력해 줘.';return}
+  const n=revision;
+  timer=setTimeout(async()=>{
+   if(!current(n,q))return;
+   status.textContent='카카오 장소 검색 중…';
+   try{
+    const service=await mrLoadPlaceSDK();if(!current(n,q))return;
+    if(mrPlaceBlocked||mrPlaceRequests>=100)throw Error('unavailable');
+    mrPlaceRequests++;
+    const response=await new Promise((resolve,reject)=>{
+     const timeout=setTimeout(()=>reject(Error('timeout')),10000);
+     try{new service.Places().keywordSearch(q,(data,state)=>{clearTimeout(timeout);resolve({data,state})},{size:5})}catch(e){clearTimeout(timeout);reject(e)}
+    });
+    if(response.state!==service.Status.OK&&response.state!==service.Status.ZERO_RESULT)throw Error('unavailable');
+    if(!current(n,q))return;
+    if(response.state===service.Status.ZERO_RESULT){status.textContent='검색 결과가 없어. 직접 입력할 수 있어.';return}
+    const list=Array.isArray(response.data)?response.data.slice(0,5):[];
+    status.textContent=list.length?'카카오 장소 검색 결과 · 선택하거나 직접 입력':'검색 결과가 없어. 직접 입력할 수 있어.';
+    for(const place of list){
+     const name=String(place.place_name||'').trim(),address=String(place.road_address_name||place.address_name||'').trim();if(!name)continue;
+     const button=document.createElement('button');button.type='button';button.className='soft';button.style.cssText='text-align:left;padding:9px;overflow-wrap:anywhere;';
+     const title=document.createElement('span');title.textContent=name;
+     const sub=document.createElement('small');sub.textContent=address;
+     button.append(title,sub);
+     button.onclick=()=>{if(!current(n,q))return;selected=[name,address].filter(Boolean).join(', ');input.value=selected;clear();status.textContent='장소 선택 완료 · 이름과 주소가 저장돼.'};
+     results.append(button);
+    }
+   }catch{mrPlaceBlocked=true;if(current(n,q)){results.replaceChildren();status.textContent='장소 검색을 사용할 수 없어. 직접 입력해 줘.'}}
+  },500)
+ }
+ input.addEventListener('compositionstart',()=>{composing=true;clear()});
+ input.addEventListener('compositionend',()=>{composing=false;schedule()});
+ input.addEventListener('input',()=>{if(input.value!==selected)selected='';schedule()});
+ input.addEventListener('keydown',e=>{if(e.key==='Escape'&&results.childElementCount){e.preventDefault();e.stopPropagation();clear()}});
+ form.addEventListener('submit',clear);
+ status.textContent='카카오 장소 검색 · 직접 입력 가능';
+}
 function edit(t,id,init={}){
  let prev=find(id),r=prev||{d:tab===1?day:today(),parent:trip,cat:sub===t&&t!==T?filter:'',...init};t=prev?.type||t
  let pictures=[...pic(r)],has=(...a)=>a.includes(t),f=(k,l,type='text',attrs='')=>'<label>'+l+'<input name="'+k+'" type="'+type+'" value="'+esc(r[k])+'" '+attrs+'></label>',select=(k,l,arr)=>'<label>'+l+'<select name='+k+'>'+arr.map(v=>'<option '+(String(r[k])===String(v)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>',check=(k,l)=>'<label><input type=checkbox name='+k+' '+(r[k]?'checked':'')+'> '+l+'</label>'
@@ -512,6 +579,7 @@ function edit(t,id,init={}){
  s+='<textarea name=note placeholder="내용을 적어줘">'+esc(r.note)+'</textarea>'
  if(has(J,M,P,G,R,W,V))s+='<label>사진 추가 · 긴 쪽 최대 1440px<input type=file multiple accept="image/*" id=files></label><label>이미지 URL<input type=url id=photoURL placeholder="https://... (이미지 주소)" autocomplete=off></label><button type=button id=addPhotoURL class=soft>URL 사진 추가</button><small id=photoStatus role=status aria-live=polite></small><div id=preview class=photos></div>'
  modal(t,'<form>'+s+'<small id=err class=red></small><div class=row><button class="grow on">저장</button></div></form>')
+ if(has(E))mrAttachPlaceSearch($('form'))
  if(has(E,A)){
   const start=$('form [name=d]'),end=$('form [name=end]')
   let before=start.value
