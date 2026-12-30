@@ -1,16 +1,17 @@
-/* MoonRoom: optional private Firestore sync; IndexedDB remains authoritative offline. */
+/* MoonRoom: automatic private Firestore sync after owner login; IndexedDB remains authoritative offline. */
 (() => {
   'use strict';
   const config = {apiKey:'AIzaSyA6AVkDNih1lr8YAEUTZ-GR7tpJAUgPIGE',authDomain:'moonroom-f107c.firebaseapp.com',projectId:'moonroom-f107c',appId:'1:742859789689:web:61bf62f3e433660803cba8',messagingSenderId:'742859789689'};
   const sdk='https://www.gstatic.com/firebasejs/12.18.0/';
   const flag='moonroom.cloud.enabled.v1';
-  let auth,fs,F,A,user,off,base,cloudCal,loaded=false,started=false,waiting=false,running=false,pending=false,failed=false,applying=false,conflict=null,timer,seen='',msg='기기 동기화 연결하기',choice='';
+  let auth,fs,F,A,user,off,base,cloudCal,loaded=false,started=false,waiting=false,running=false,pending=false,failed=false,applying=false,conflict=null,timer,seen='',msg='Google 로그인 확인 중…',choice='',prompted=false,promptTimer;
   const clone=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
   const isObj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   const canon=v=>v===undefined?'undefined':Array.isArray(v)?'['+v.map(canon).join(',')+']':isObj(v)?'{'+Object.keys(v).filter(k=>v[k]!==undefined).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v);
   const same=(a,b)=>canon(a)===canon(b);
   const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
   const opted=()=>localStorage.getItem(flag)==='1';
+  const disabled=()=>localStorage.getItem(flag)==='0';
   const stateKey=uid=>'cloudBase:'+uid;
   const backupKey=uid=>'cloudBackup:'+uid;
   const migrationKey=uid=>'cloudMigration:'+uid;
@@ -99,20 +100,21 @@
     }catch(e){if(e?.message==='MR_RETRY'){pending=true;timer=setTimeout(sync,1200)}else{failed=true;status(errorMsg(e));console.warn('MoonRoom cloud sync:',e?.code||e?.message)}}
     finally{running=false;waiting=false;if(pending&&!failed&&!conflict){clearTimeout(timer);timer=setTimeout(sync,1000)}else if(gReady())gQueue()}
   }
-  async function session(u){if(off){off();off=null}user=u;base=undefined;cloudCal=undefined;seen='';conflict=null;choice='';waiting=false;if(!u||!opted()){status('기기 동기화 연결하기');return}
+  function promptLogin(){if(!loaded||user||disabled()||prompted||!navigator.onLine)return;clearTimeout(promptTimer);if(box.open){promptTimer=setTimeout(promptLogin,500);return}prompted=true;window.mrCloudPanel()}
+  async function session(u){if(off){off();off=null}user=u;base=undefined;cloudCal=undefined;seen='';conflict=null;choice='';waiting=false;if(!u){status(disabled()?'기기 동기화 꺼짐':'최초 Google 로그인 필요');promptLogin();if(gReady())gQueue();return}if(disabled()){status('기기 동기화 꺼짐');if(gReady())gQueue();return}localStorage.setItem(flag,'1');
     try{waiting=true;status('기기 동기화 준비 중…');base=await readKey(stateKey(u.uid));cloudCal=base?.value?.gcal;off=F.onSnapshot(headRef(u.uid),{includeMetadataChanges:false},s=>{if(!s.metadata.fromCache&&s.data()?.version!==base?.version)queue(true)},e=>{failed=true;waiting=false;status(errorMsg(e));if(gReady())gQueue()});queue(true)}catch(e){failed=true;waiting=false;status(errorMsg(e))}}
-  async function boot(){if(started)return;started=true;waiting=opted();try{const [app,a,f]=await Promise.all([import(sdk+'firebase-app.js'),import(sdk+'firebase-auth.js'),import(sdk+'firebase-firestore.js')]);A=a;F=f;let instance=app.initializeApp(config,'moonroom-sync');auth=A.getAuth(instance);fs=F.getFirestore(instance);loaded=true;A.onAuthStateChanged(auth,session);if(!opted())status('기기 동기화 연결하기')}catch(e){waiting=false;failed=true;status('기기 동기화 연결 불가 · 기기 저장 유지');if(gReady())gQueue()}}
-  async function login(){if(!loaded)return toast('동기화 준비 중이야. 잠시 후 다시 시도해 줘.');if(!confirm('Firebase의 비공개 저장소에 이 기기의 달빛 방 기록을 병합할까? 기존 기록은 자동으로 백업되고 Google 캘린더 비밀 연결키는 전송하지 않아.'))return;try{box.close();localStorage.setItem(flag,'1');const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});if(auth.currentUser)await session(auth.currentUser);else await A.signInWithPopup(auth,provider)}catch(e){localStorage.removeItem(flag);waiting=false;status('Google 로그인 미완료 · 기기 기록은 그대로야.');toast('Google 로그인에 실패했어. 팝업을 허용하고 다시 시도해 줘.')}}
-  async function logout(){if(running)return toast('동기화가 끝난 뒤 다시 시도해 줘.');if(!confirm('이 기기의 클라우드 연결만 해제할까? 기록은 삭제하지 않아.'))return;localStorage.removeItem(flag);if(off){off();off=null}pending=false;waiting=false;clearTimeout(timer);await A.signOut(auth);box.close();status('기기 동기화 연결하기');if(gReady())gQueue()}
+  async function boot(){if(started)return;started=true;waiting=opted();try{const [app,a,f]=await Promise.all([import(sdk+'firebase-app.js'),import(sdk+'firebase-auth.js'),import(sdk+'firebase-firestore.js')]);A=a;F=f;let instance=app.initializeApp(config,'moonroom-sync');auth=A.getAuth(instance);fs=F.getFirestore(instance);loaded=true;A.onAuthStateChanged(auth,session)}catch(e){waiting=false;failed=true;status('기기 동기화 연결 불가 · 기기 저장 유지');if(gReady())gQueue()}}
+  async function login(){if(!loaded)return toast('동기화 준비 중이야. 잠시 후 다시 시도해 줘.');const previous=localStorage.getItem(flag);try{box.close();localStorage.setItem(flag,'1');const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});if(auth.currentUser)await session(auth.currentUser);else await A.signInWithPopup(auth,provider)}catch(e){if(previous==='0')localStorage.setItem(flag,'0');else if(previous===null)localStorage.removeItem(flag);else localStorage.setItem(flag,previous);waiting=false;status('Google 로그인 미완료 · 기기 기록은 그대로야.');toast('Google 로그인에 실패했어. 팝업을 허용하고 다시 시도해 줘.')}}
+  async function logout(){if(running)return toast('동기화가 끝난 뒤 다시 시도해 줘.');if(!confirm('이 기기의 클라우드 연결만 해제할까? 기록은 삭제하지 않아.'))return;localStorage.setItem(flag,'0');clearTimeout(promptTimer);if(off){off();off=null}pending=false;waiting=false;clearTimeout(timer);await A.signOut(auth);box.close();status('기기 동기화 꺼짐');if(gReady())gQueue()}
   async function backup(){if(!user)return;const saved=await readKey(backupKey(user.uid)),original=await readKey(migrationKey(user.uid));if(!saved&&!original)return toast('아직 동기화 백업이 없어.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({original,latest:saved},null,2)],{type:'application/json'}));a.download='MoonRoom-sync-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
   window.mrCloudBoot=boot;
   window.mrCloudChanged=()=>queue();
   window.mrCloudBlocksCalendar=()=>!!(opted()&&!failed&&!conflict&&(waiting||running||pending));
   window.mrCloudCalendarReady=()=>{if(cloudCal&&gc.calendar===cloudCal.calendar){applying=true;try{applyCal(cloudCal)}finally{applying=false}}queue()};
   window.mrCloudButton=()=>btn('<span data-mr-cloud>'+esc(msg)+'</span>','mrCloudPanel()','soft');
-  window.mrCloudPanel=()=>modal('기기 동기화','<p data-mr-cloud>'+esc(msg)+'</p><small>달빛 방 전용 Firebase Spark 무료 프로젝트 · 같은 소유자 Google 계정으로 연결해 줘. 연결 전에도 이 기기에 저장돼.</small>'+(user&&opted()?btn('지금 동기화','box.close();mrCloudRetry()','row on')+btn('동기화 전 백업 받기','mrCloudBackup()','row')+(conflict?btn('충돌 기록 이 기기 우선 병합','mrCloudResolve(\'local\')','row')+btn('충돌 기록 클라우드 우선 병합','mrCloudResolve(\'remote\')','row'):'')+btn('이 기기 연결 해제','mrCloudLogout()','row'):btn('Google 계정으로 연결','mrCloudLogin()','row on'))+'<small>기존 개인 쇼핑리스트 연결은 별도로 유지돼. 무료 한도를 초과하면 클라우드 동기화만 중단돼.</small>');
+  window.mrCloudPanel=()=>modal(user&&opted()?'기기 동기화':'Google 계정 로그인','<p data-mr-cloud>'+esc(msg)+'</p><small>최초 한 번 같은 소유자 Google 계정으로 로그인하면 이 기기의 기존 기록을 백업한 뒤 자동 병합하고, 이후 PC와 모바일에서 자동으로 동기화해. Google 캘린더 비밀 연결키는 전송하지 않아. 달빛 방 전용 Firebase Spark 무료 프로젝트를 사용해.</small>'+(user&&opted()?btn('지금 동기화','box.close();mrCloudRetry()','row on')+btn('동기화 전 백업 받기','mrCloudBackup()','row')+(conflict?btn('충돌 기록 이 기기 우선 병합','mrCloudResolve(\'local\')','row')+btn('충돌 기록 클라우드 우선 병합','mrCloudResolve(\'remote\')','row'):'')+btn('이 기기 연결 해제','mrCloudLogout()','row'):btn('Google 계정으로 로그인','mrCloudLogin()','row on')+btn('나중에','box.close()','row'))+'<small>기존 개인 쇼핑리스트 연결은 별도로 유지돼. 무료 한도를 초과하면 클라우드 동기화만 중단돼.</small>');
   window.mrCloudLogin=login;window.mrCloudLogout=logout;window.mrCloudBackup=backup;window.mrCloudRetry=()=>{if(conflict)return toast('환경설정에서 충돌 해결 방법을 선택해 줘.');queue(true)};
   window.mrCloudResolve=p=>{if(!conflict||!confirm('충돌한 원본 두 버전은 백업한 뒤 선택한 기록을 우선 적용할까?'))return;choice=p;box.close();queue(true)};
-  window.addEventListener('online',()=>queue(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user&&!conflict)queue(true)});
+  window.addEventListener('online',()=>{if(user)queue(true);else promptLogin()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user&&!conflict)queue(true)});
   // Pure merge helpers are exercised in the local test harness; not exposed to the page.
 })();
