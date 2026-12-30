@@ -15,6 +15,7 @@
   const stateKey=uid=>'cloudBase:'+uid;
   const backupKey=uid=>'cloudBackup:'+uid;
   const migrationKey=uid=>'cloudMigration:'+uid;
+  const calendarBackupKey=uid=>'cloudCalendarDedupBackup:'+uid;
   function status(s){msg=s;document.querySelectorAll('[data-mr-cloud]').forEach(e=>e.textContent=s)}
   function cal(){if(typeof gc!=='undefined'&&gc.calendar&&gc.enabled)return clone({calendar:gc.calendar,device:gc.device,map:gc.map||{},removed:gc.removed||{}});return clone(cloudCal)}
   function capture(){let {rev,...data}=db;data={...data,rows:data.rows.map(r=>{let {notified,...record}=r;return record})};return clone({data,prefs:pref,gcal:cal()})}
@@ -55,6 +56,55 @@
     const gcal=mergeScalar(b.gcal,l.gcal,r.gcal,'캘린더 연결 정보',conflicts,prefer);
     return {value:{data,prefs,gcal},conflicts};
   }
+
+  // Calendar identity is the calendar ID + Google event ID, not the device's row ID.
+  // Never issue a Google DELETE when collapsing duplicate local representations.
+  function dedupCalendar(value,local){
+    const v=clone(value),g=v.gcal;
+    if(!g?.calendar||!isObj(g.map))return {value:v,count:0};
+    const rows=new Map(v.data.rows.map(r=>[r.id,r])),groups=new Map(),redirect=new Map();
+    for(const [key,link] of Object.entries(g.map)){
+      const id=Number(key);
+      if(!Number.isSafeInteger(id)||String(id)!==key||typeof link?.id!=='string'||!link.id)continue;
+      const row=rows.get(id);
+      if(row&&row.type!=='일정')continue;
+      if(!groups.has(link.id))groups.set(link.id,[]);
+      groups.get(link.id).push({id,row,link});
+    }
+    let count=0;
+    for(const [gid,group] of groups){
+      const active=group.filter(x=>x.row&&!x.row.deleted&&!g.removed?.[x.id]);
+      if(group.length<2||!active.length)continue;
+      active.sort((a,b)=>a.id-b.id);
+      const keep=active[0].id;
+      // A locally edited schedule wins over a clean imported copy.
+      const localRows=local?.gcal?.calendar===g.calendar?local.data.rows.filter(r=>r.type==='일정'&&!r.deleted&&local.gcal.map?.[r.id]?.id===gid):[];
+      const withoutId=r=>{const {id,notified,...rest}=r;return rest};
+      const isLocal=x=>localRows.some(r=>same(withoutId(r),withoutId(x.row)));
+      const dirty=x=>{try{return typeof x.link.hash==='string'&&gHash(x.row)!==x.link.hash}catch{return false}};
+      const ranked=[...active].sort((a,b)=>Number(dirty(b))-Number(dirty(a))||Number(isLocal(b))-Number(isLocal(a))||a.id-b.id);
+      const winner=ranked[0],merged={...clone(winner.row),id:keep};
+      const notes=[...new Set(ranked.map(x=>x.row.note).filter(x=>typeof x==='string'&&x.trim()))];
+      if(notes.length)merged.note=notes.join('\n\n');
+      const photos=[...new Set(ranked.flatMap(x=>Array.isArray(x.row.photos)?x.row.photos:[]))];
+      if(photos.length)merged.photos=photos;
+      // Preserve non-calendar detail where the winning record has no value.
+      const protectedFields=new Set(['id','type','title','d','time','end','place','alarm','deleted','googleKey','note','photos']);
+      for(const x of ranked)for(const [k,val] of Object.entries(x.row))if(!protectedFields.has(k)&&!['__proto__','constructor','prototype'].includes(k)&&(merged[k]===undefined||merged[k]===''||merged[k]===null))merged[k]=clone(val);
+      rows.set(keep,merged);g.map[keep]=clone(winner.link);
+      if(g.removed)delete g.removed[keep];
+      for(const x of group){
+        if(x.id===keep)continue;
+        // Deleted or missing aliases are detached, not sent to Calendar as deletions.
+        delete g.map[x.id];if(g.removed)delete g.removed[x.id];
+        if(active.some(a=>a.id===x.id)){rows.delete(x.id);redirect.set(x.id,keep);}
+        count++;
+      }
+    }
+    if(count){v.data.rows=v.data.rows.filter(r=>rows.has(r.id)).map(r=>rows.get(r.id));for(const r of v.data.rows)for(const k of ['parent','group'])if(redirect.has(r[k]))r[k]=redirect.get(r[k]);if(redirect.has(v.data.star))v.data.star=redirect.get(v.data.star);}
+    return {value:v,count};
+  }
+
   const headRef=uid=>F.doc(fs,'users',uid,'sync','head');
   const chunkRef=(uid,id)=>F.doc(fs,'users',uid,'chunks',id);
   async function remote(uid){const snap=await F.getDocFromServer(headRef(uid));if(!snap.exists())return {version:null,value:null,parts:[]};const h=snap.data();if(h.schema!==1||typeof h.version!=='string'||!Array.isArray(h.parts)||!h.parts.length||h.parts.length>500||h.parts.some(x=>!/^[a-f0-9]{64}$/.test(x)))throw Error('클라우드 기록 형식을 확인해 줘.');
@@ -85,14 +135,16 @@
       if(!base&&!(await readKey(migrationKey(uid))))await writeKeys([[migrationKey(uid),{local,savedAt:Date.now()}]]);
       const current=await remote(uid);if(!user||user.uid!==uid||!opted())return;
       if(current.version===null&&base?.version)throw Error('클라우드 초기화 감지');
-      if(base?.version===current.version&&same(local,current.value)){seen=canon(local);status('기기 동기화 완료 · '+new Date().toTimeString().slice(0,5));return}
+      if(base?.version===current.version&&same(local,current.value)&&!dedupCalendar(local,local).count){seen=canon(local);status('기기 동기화 완료 · '+new Date().toTimeString().slice(0,5));return}
       const result=merge(base?.value,local,current.value,choice);
       if(result.conflicts.length&&!choice){await writeKeys([[backupKey(uid),{local,remote:current.value,savedAt:Date.now()}]]);conflict={count:result.conflicts.length,version:current.version};status('기기 간 수정 충돌 '+conflict.count+'건 · 설정에서 선택');return}
       if(conflict&&conflict.version!==current.version){conflict=null;choice='';throw Error('MR_RETRY')}
+      const cleaned=dedupCalendar(result.value,local);result.value=cleaned.value;
       if(!valid(result.value))throw Error('병합 결과 확인 필요');
       if(revision!==rev||busy||box.open||gRunning||!same(capture(),local))throw Error('MR_RETRY');
       // Retain both originals before publishing and do not mutate live local state until a successful commit.
       await writeKeys([[backupKey(uid),{local,remote:current.value,savedAt:Date.now()}]]);
+      if(cleaned.count)await writeKeys([[calendarBackupKey(uid),{local,remote:current.value,savedAt:Date.now(),duplicates:cleaned.count}]]);
       const version=same(result.value,current.value)?current.version:await publish(uid,result.value,current);
       if(!user||user.uid!==uid||!opted())return;
       if(revision!==rev||busy||box.open||gRunning||!same(capture(),local))throw Error('MR_RETRY');
@@ -106,7 +158,7 @@
   async function boot(){if(started)return;started=true;waiting=opted();try{const [app,a,f]=await Promise.all([import(sdk+'firebase-app.js'),import(sdk+'firebase-auth.js'),import(sdk+'firebase-firestore.js')]);A=a;F=f;let instance=app.initializeApp(config,'moonroom-sync');auth=A.getAuth(instance);fs=F.getFirestore(instance);loaded=true;A.onAuthStateChanged(auth,session)}catch(e){waiting=false;failed=true;status('기기 동기화 연결 불가 · 기기 저장 유지');if(gReady())gQueue()}}
   async function login(){if(!loaded)return toast('동기화 준비 중이야. 잠시 후 다시 시도해 줘.');const previous=localStorage.getItem(flag);try{box.close();localStorage.setItem(flag,'1');const provider=new A.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});if(auth.currentUser)await session(auth.currentUser);else await A.signInWithPopup(auth,provider)}catch(e){if(previous==='0')localStorage.setItem(flag,'0');else if(previous===null)localStorage.removeItem(flag);else localStorage.setItem(flag,previous);waiting=false;status('Google 로그인 미완료 · 기기 기록은 그대로야.');toast('Google 로그인에 실패했어. 팝업을 허용하고 다시 시도해 줘.')}}
   async function logout(){if(running)return toast('동기화가 끝난 뒤 다시 시도해 줘.');if(!confirm('이 기기의 클라우드 연결만 해제할까? 기록은 삭제하지 않아.'))return;localStorage.setItem(flag,'0');clearTimeout(promptTimer);if(off){off();off=null}pending=false;waiting=false;clearTimeout(timer);await A.signOut(auth);box.close();status('기기 동기화 꺼짐');if(gReady())gQueue()}
-  async function backup(){if(!user)return;const saved=await readKey(backupKey(user.uid)),original=await readKey(migrationKey(user.uid));if(!saved&&!original)return toast('아직 동기화 백업이 없어.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({original,latest:saved},null,2)],{type:'application/json'}));a.download='MoonRoom-sync-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+  async function backup(){if(!user)return;const saved=await readKey(backupKey(user.uid)),original=await readKey(migrationKey(user.uid)),calendarDedup=await readKey(calendarBackupKey(user.uid));if(!saved&&!original&&!calendarDedup)return toast('아직 동기화 백업이 없어.');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({original,latest:saved,calendarDedup},null,2)],{type:'application/json'}));a.download='MoonRoom-sync-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
   window.mrCloudBoot=boot;
   window.mrCloudChanged=()=>queue();
   window.mrCloudBlocksCalendar=()=>!!(opted()&&!failed&&!conflict&&(waiting||running||pending));
