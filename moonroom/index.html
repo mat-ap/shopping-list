@@ -662,6 +662,13 @@ async function gSync(){
  let x=remote.get(gid)
  if(x&&!supported(x)){conflict++;continue}
  if(!r){
+ // One-time cleanup of three confirmed stale links; only when neither original exists.
+ // Fingerprints avoid putting private calendar identifiers in the public source.
+ if(!x&&old&&!find(Number(key))&&!gc.removed?.[key]){
+ const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key+':'+old.id))),b=>b.toString(16).padStart(2,'0')).join('');
+ if(!current()){gAgain=true;return}
+ if(['b98ed725795b6918befcfc85bbcb38c3a8e15a4340d947b4bc51eeb31f79b34a','6cb5f64a090b870db276309e1fdc7c9d942bbed67bc5f70946fe830f351dacc1','f3d3887703b7f10e3727fbad244c7fab499f2dca9fbb68a20eb300b865d23279'].includes(fingerprint)){delete next[key];continue}
+ }
  if(!find(Number(key))?.deleted&&!gc.removed?.[key]){conflict++;continue}
  // An explicit local deletion wins over a concurrent Google edit.
  if(x)await gApi(url,'DELETE',undefined,x.etag)
