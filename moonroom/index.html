@@ -998,7 +998,7 @@ function importPanel(r){return '<h2>기록 가져오기</h2><p>CSV 또는 여행
  '<div class=row>'+tripBtn('여행 백업 JSON','mrTripExport()','soft')+' '+href(r.url||TOKYO,'기존 사이트 열기')+'</div><p class=muted>다른 사이트에 브라우저로 저장한 기록은 자동으로 읽지 못해. 원래 사이트에서 내보낸 파일을 선택해 줘.</p>'}
 collection=function(){return sub===V?tripCards():old.collection()};
 openTrip=function(id){section='일정';selectedDate='';return old.openTrip(id)};
-go=function(t,s=''){if(s===V)searchTrip='';return old.go(t,s)};
+go=function(t,s=''){if(s===V){window.open(TOKYO,'_blank','noopener,noreferrer');return}return old.go(t,s)};
 tripPage=function(){
  const r=find(trip);if(!r||r.deleted)return old.collection();
  let a=by(A),l=by(L),x=expenseRows(trip);
