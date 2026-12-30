@@ -84,6 +84,7 @@ header.compact-characters .mascot{left:54.411%;top:59.252%;width:11.04%;height:2
 </g></g>
 </svg>
 <div id=light></div><canvas id=view width=638 height=368></canvas><canvas id=sky width=638 height=368 style="position:absolute;width:100%;height:100%;pointer-events:none"></canvas><button id=season aria-controls=weatherMenu aria-expanded=false onclick="menu(weatherMenu.hidden)"></button><div id=weatherMenu hidden></div><button class=search aria-label=검색 onclick="search()"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button><button aria-label=환경설정 onclick="go(4,'환경설정')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2.6"/><circle cx="15" cy="17" r="2.6"/></svg></button><button class="boy person" aria-label="내 캐릭터와 인사" onclick="reactTo(0)"></button><button class="boy mascot" aria-label="하치와레와 인사" onclick="reactTo(1)"></button><output></output></header><nav></nav><div id=page></div><footer id=foot>달빛 방 · 0.4.15 · 이 브라우저에 저장</footer></main><dialog id=box></dialog>
+<script src="cloud-sync.js?v=1"></script>
 <script>
 const $=s=>document.querySelector(s), box=$('#box'),names=['홈','내 달력','기록장','보관함','MY'],journal=['내 일기장','아무말 광장','Work','리뷰 노트'],store=['쇼핑리스트','소장품 도감','여행 기록','사진첩'],my=['내 프로필','활동 통계','환경설정'],shop=store[0],quest='요즘 가장 기다리는 일은?',pad=n=>String(n).padStart(2,'0'),date=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),today=()=>date(new Date()),esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const sky=$('#sky'),ctx=sky.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)')
@@ -99,7 +100,7 @@ function choose(n,close=true){
  season.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+symbols[n]+'"/></svg>'
  season.setAttribute('aria-label','테마 변경 · '+scenes[n])
  weatherMenu.innerHTML=scenes.map((name,i)=>'<button aria-pressed="'+(n===i)+'" onclick="choose('+i+')">'+name+'</button>').join('')
- if(close){try{localStorage.moonWeather=JSON.stringify(pref)}catch{toast('이번 화면에서만 적용돼.')}menu(false)}
+ if(close){try{localStorage.moonWeather=JSON.stringify(pref)}catch{toast('이번 화면에서만 적용돼.')}menu(false);window.mrCloudChanged?.()}
  start()
 }
 function menu(on){weatherMenu.hidden=!on;season.setAttribute('aria-expanded',String(on))}
@@ -131,7 +132,7 @@ function sceneFx(t){
  c.restore()
  }
 }
-function changeFx(k){pref[k]=!enabled(k);try{localStorage.moonWeather=JSON.stringify(pref)}catch{}start();resetIdle();draw()}
+function changeFx(k){pref[k]=!enabled(k);try{localStorage.moonWeather=JSON.stringify(pref)}catch{}start();resetIdle();draw();window.mrCloudChanged?.()}
 const drops=Array.from({length:102},()=>[70+Math.random()*210,Math.random()*200,Math.random()])
 function lamp(x,y,r,t){
  let u=.5+.5*Math.sin(t*2.4+x)*.65+.175*Math.sin(t*4.4+y)
@@ -265,13 +266,13 @@ function startData(){
  try{old=JSON.parse(localStorage.moonroom01||'null')}catch{}
  db=read.result||old||db;revision=db.rev||0
  if(!read.result)db.rows=db.rows.filter(r=>!r.sample||r.ok!== (r.id===2)).map(r=>({...r,type:r.type===shop?B:r.type,time:r.type===E?r.note:'',note:r.type===E?'':r.note}))
- draw();setInterval(remind,15000);remind();gQueue()}
+ draw();setInterval(remind,15000);remind();window.mrCloudBoot?.();gQueue()}
  }}
 let busy=false
 async function save(remoteSave=false){
  if(busy)return;busy=true
  try{await new Promise((yes,no)=>{let tx=conn.transaction('state','readwrite'),obj=tx.objectStore('state'),q=obj.get(1);q.onsuccess=()=>{if((q.result?.rev||0)!==revision){tx.abort();return}db.rev=revision+1;obj.put(db,1)};tx.oncomplete=yes;tx.onabort=no})
- revision++;box.close();draw()
+ revision++;box.close();draw();window.mrCloudChanged?.()
  }catch{alert('저장하지 못했어. 다른 탭에서 수정했거나 용량이 부족할 수 있어. 화면을 새로 열어 줘.');location.reload()}finally{busy=false}if(remoteSave!==true)gQueue()}
 function go(t,s=''){tab=t;sub=s;trip=0;filter=query=mode='';box.close();draw();if(s)page.scrollIntoView();else scrollTo(0,0)}
 function dd(r){let n=Math.round((Date.parse(r.d)-Date.parse(today()))/86400000);return n?'D'+(n>0?'-':'+')+Math.abs(n):'D-Day'}
@@ -453,7 +454,7 @@ function draw(){
  else if(sub===shop)s=shopping()
  else if(sub===my[0])s=head(sub)+'<input id=nick maxlength=20 value="'+esc(db.name)+'">'+btn('저장',"db.name=$('#nick').value.trim()||db.name;save();go(4)",'on')
  else if(sub===my[1])s=head(sub)+[E,T,D,...record,G,V,P].map(t=>'<div class=row><span class=grow>'+t+'</span>'+rows(t).length+'건</div>').join('')
- else if(sub===my[2])s=head(sub)+gButton()+switches()+'<p>기록은 이 브라우저에 보관돼. 기기 변경이나 브라우저 데이터 삭제 전에 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.15 · Galmuri11</small>'
+ else if(sub===my[2])s=head(sub)+gButton()+(window.mrCloudButton?.()||'')+switches()+'<p>기록은 이 브라우저에 보관되며, 기기 동기화를 연결하면 다른 기기에서도 사용할 수 있어. 기기 변경 전 백업해 줘. 기존 개인 쇼핑리스트는 별도로 관리돼.</p>'+btn('사진 포함 백업 받기','backup()','row')+link('휴지통',jump('휴지통'))+'<small>달빛 방 0.4.16 · Galmuri11</small>'
  else if(sub==='휴지통')s=head(sub)+list(db.rows.filter(r=>r.deleted&&!r.group))+'<small>직접 복원하거나 영구 삭제할 수 있어.</small>'
  else if(sub)s=collection()
  else if(!tab){page.innerHTML=panel('<div class=row>'+btn(today()+'　'+'일월화수목금토'[new Date().getDay()]+'요일 ›','day=today();go(1)','plain grow')+btn(main?dd(main):'＋ 디데이',main?jump(D,1):"edit(D)",'pill')+'</div>'+(main?btn(esc(main.title)+'　›','view('+main.id+')','plain'):'') )+agenda(today())+panel('<h2>바로가기</h2><div class=grid>'+[J,M,shop,V].map((t,i)=>btn(icon([0,1,4,6][i])+' '+t,jump(t,i<2?2:3),'')).join('')+'</div>');return}
@@ -562,7 +563,7 @@ function ics(id){let r=find(id),u=s=>String(s||'').replace(/\\/g,'\\\\').replace
 const gKey='moonroom.gcal2',gEndpoint='https://script.google.com/macros/s/AKfycbwNA-PzbKLYmetcdUgnSdKir_T_FlYj8FZCgyXzrAkZYvZvasYjZwedZRVJJ44Qn_VYzA/exec'
 let gc={};try{gc=JSON.parse(localStorage.getItem(gKey)||'{}')}catch{}
 let gRunning=false,gAgain=false,gMsg='',gConnecting=false
-function gStore(){localStorage.setItem(gKey,JSON.stringify(gc))}
+function gStore(){localStorage.setItem(gKey,JSON.stringify(gc));window.mrCloudChanged?.()}
 function gReady(){return !!(gc.enabled&&gc.key&&gc.calendar&&gc.device)}
 function gLabel(){return gMsg||(gReady()?'Google 캘린더 연결됨':'Google 캘린더 연결하기')}
 function gStatus(msg){gMsg=msg;for(const el of document.querySelectorAll('[data-gstatus]'))el.textContent=gLabel()}
@@ -589,7 +590,7 @@ async function gSetup(){
  if(!c?.id)throw 500
  if(!gc.calendar&&!confirm('이 기기의 일반 일정 '+rows(E).length+'건과 달빛 방 캘린더를 동기화할까?')){gStatus('연결 취소됨');return}
  if(gc.calendar!==c.id){gc={calendar:c.id,device:crypto.randomUUID().replaceAll('-',''),map:{}}}
- gc.key=key;gc.enabled=true;gStore();box.close();gSync()
+ gc.key=key;gc.enabled=true;gStore();window.mrCloudCalendarReady?.();box.close();gSync()
  }catch(e){gError(e)}finally{gConnecting=false}
 }
 function gStop(){if(gRunning)return alert('동기화가 끝난 뒤 다시 시도해 줘.');gc.enabled=false;delete gc.key;gStore();gStatus('');box.close();draw()}
@@ -624,12 +625,14 @@ function gRead(x){
 }
 function gHash(r){return JSON.stringify(gBody(r))}
 function gQueue(){
+ if(window.mrCloudBlocksCalendar?.())return
  if(!gc.enabled)return
  if(!gReady())return gStatus('Google 재연결 필요')
  if(gRunning){gAgain=true;return}
  gSync()
 }
 async function gSync(){
+ if(window.mrCloudBlocksCalendar?.())return
  if(!gc.enabled||gRunning||!gReady())return
  if(localStorage.getItem(gKey)&&JSON.parse(localStorage.getItem(gKey)).device!==gc.device)return gStatus('새로고침 후 연결해 줘')
  if(busy||box.open){gAgain=true;return}
