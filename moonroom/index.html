@@ -281,15 +281,71 @@ async function save(remoteSave=false){
  try{await new Promise((yes,no)=>{let tx=conn.transaction('state','readwrite'),obj=tx.objectStore('state'),q=obj.get(1);q.onsuccess=()=>{if((q.result?.rev||0)!==revision){tx.abort();return}db.rev=revision+1;obj.put(db,1)};tx.oncomplete=yes;tx.onabort=no})
  revision++;box.close();draw();window.mrCloudChanged?.()
  }catch{alert('저장하지 못했어. 다른 탭에서 수정했거나 용량이 부족할 수 있어. 화면을 새로 열어 줘.');location.reload()}finally{busy=false}if(remoteSave!==true)gQueue()}
-function go(t,s=''){tab=t;sub=s;trip=0;filter=query=mode='';box.close();draw();if(s)page.scrollIntoView();else scrollTo(0,0)}
+// Diary PIN: an on-device UI lock. Existing records and synchronization are unchanged.
+const diaryPinKey='moonroom.diaryPin.v1';
+let diaryUnlocked=false,diaryRetryAt=0;
+const diaryVisible=r=>r.type!==J||(sub===J&&diaryUnlocked);
+function diaryPin(){
+ try{return localStorage.getItem(diaryPinKey)}catch{return null}
+}
+async function diaryHash(pin,salt){
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(salt),iterations:100000},key,256);
+ return Array.from(new Uint8Array(bits),n=>n.toString(16).padStart(2,'0')).join('');
+}
+function diaryPrompt(after,change=false){
+ if(sub!==J)return;
+ const saved=diaryPin(),setup=!saved||change;
+ if(change&&!diaryUnlocked)return;
+ modal(setup?'일기장 비밀번호 설정':'일기장 잠금 해제',
+ '<form id=diaryPinForm><p>'+(setup?'이 기기에서 사용할 숫자 4자리를 설정해 줘.':'비밀번호 숫자 4자리를 입력해 줘.')+'</p><label>비밀번호<input name=pin type=password inputmode=numeric pattern="[0-9]{4}" maxlength=4 autocomplete=off required></label>'+
+ (setup?'<label>비밀번호 확인<input name=again type=password inputmode=numeric pattern="[0-9]{4}" maxlength=4 autocomplete=off required></label>':'')+
+ '<small id=diaryPinError class=red role=alert></small><button class="row on">'+(setup?'설정하기':'잠금 해제')+'</button></form>');
+ const form=$('#diaryPinForm'),err=$('#diaryPinError'),submit=form.querySelector('button');
+ form.elements.pin.focus();
+ form.onsubmit=async e=>{
+  e.preventDefault();if(submit.disabled)return;
+  const pin=form.elements.pin.value;
+  if(!/^[0-9]{4}$/.test(pin)){err.textContent='숫자 4자리를 입력해 줘.';return}
+  if(setup&&pin!==form.elements.again.value){err.textContent='비밀번호가 서로 달라.';return}
+  if(!setup&&Date.now()<diaryRetryAt){err.textContent='잠시 후 다시 시도해 줘.';return}
+  submit.disabled=true;err.textContent='';
+  try{
+   let salt,hash;
+   if(setup){
+    salt=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+    hash=await diaryHash(pin,salt);
+    if(!box.open||!form.isConnected||sub!==J)return;
+    localStorage.setItem(diaryPinKey,salt+':'+hash);
+   }else{
+    [salt,hash]=saved.split(':');
+    const actual=await diaryHash(pin,salt);
+    if(!box.open||!form.isConnected||sub!==J)return;
+    if(actual!==hash){diaryRetryAt=Date.now()+1500;err.textContent='비밀번호가 맞지 않아.';form.elements.pin.value='';form.elements.pin.focus();return}
+   }
+   diaryUnlocked=true;box.close();draw();if(after)after();
+  }catch{err.textContent='비밀번호 저장 또는 확인에 실패했어. 브라우저 설정을 확인해 줘.'}
+  finally{submit.disabled=false}
+ };
+}
+function diaryAccess(after){
+ if(sub===J&&diaryUnlocked){after();return}
+ go(2,J,true);diaryPrompt(after);
+}
+function diaryLock(){diaryUnlocked=false;query=filter=mode='';box.close();draw()}
+function go(t,s='',skipDiaryPrompt=false){
+ if(s!==J||sub!==J)diaryUnlocked=false;
+ tab=t;sub=s;trip=0;filter=query=mode='';box.close();draw();if(s)page.scrollIntoView();else scrollTo(0,0);
+ if(s===J&&!diaryUnlocked&&!skipDiaryPrompt)diaryPrompt();
+}
 function dd(r){let n=Math.round((Date.parse(r.d)-Date.parse(today()))/86400000);return n?'D'+(n>0?'-':'+')+Math.abs(n):'D-Day'}
 function due(r){return r.type===D||r.type===V||r.pin}
-function dlist(){return active().filter(due).sort((a,b)=>Number(b.id===db.star)-Number(a.id===db.star)||(a.d<today())-(b.d<today())||a.d.localeCompare(b.d))}
+function dlist(){return active().filter(diaryVisible).filter(due).sort((a,b)=>Number(b.id===db.star)-Number(a.id===db.star)||(a.d<today())-(b.d<today())||a.d.localeCompare(b.d))}
 function toggle(id){let r=find(id);r.ok=!r.ok;save()}
 function acts(r){return [T,L,B].includes(r.type)}
 function info(r,withPlace=true){return [r.time,r.cat,r.mood,r.rating?'★ '+r.rating:'',r.qty?'× '+r.qty:'',r.cost?r.unit+num(r.cost):'',withPlace?r.place:''].filter(Boolean).join(' · ')}
-function list(a,dates=true){return a.map(r=>'<div class=row>'+(acts(r)?btn(r.ok?'☑':'☐','toggle('+r.id+')','plain check'):'')+(pic(r).length?'<img class=thumb referrerpolicy="no-referrer" src="'+esc(pic(r)[0])+'">':'')+btn(esc(r.type==='미래 편지'&&r.d>today()?'도착 예정 편지':r.title||r.note.slice(0,43))+'<small>'+esc([dates||lastDay(r)>r.d?period(r):'',info(r)].filter(Boolean).join(' · '))+'</small>','view('+r.id+')','plain grow '+(r.ok?'done':''))+(due(r)?'<span class=pill>'+dd(r)+'</span>':'')+'</div>').join('')||'<div class=muted>등록한 항목이 없어.</div>'}
-function events(){return active().filter(r=>[E,V,D,A].includes(r.type)||r.pin||r.calendar)}
+function list(a,dates=true){return a.filter(diaryVisible).map(r=>'<div class=row>'+(acts(r)?btn(r.ok?'☑':'☐','toggle('+r.id+')','plain check'):'')+(pic(r).length?'<img class=thumb referrerpolicy="no-referrer" src="'+esc(pic(r)[0])+'">':'')+btn(esc(r.type==='미래 편지'&&r.d>today()?'도착 예정 편지':r.title||r.note.slice(0,43))+'<small>'+esc([dates||lastDay(r)>r.d?period(r):'',info(r)].filter(Boolean).join(' · '))+'</small>','view('+r.id+')','plain grow '+(r.ok?'done':''))+(due(r)?'<span class=pill>'+dd(r)+'</span>':'')+'</div>').join('')||'<div class=muted>등록한 항목이 없어.</div>'}
+function events(){return active().filter(r=>diaryVisible(r)&&([E,V,D,A].includes(r.type)||r.pin||r.calendar))}
 function agenda(d){return [E,T].map(t=>{let a=(t===E?events().filter(r=>r.type!==T):rows(T)).filter(r=>occurs(r,d)).sort((a,b)=>!!a.ok-!!b.ok||(a.time||'').localeCompare(b.time||''));return panel('<h2><span class=grow>'+btn((tab?'':'오늘의 ')+t+' ›',jump(t,1))+'</span>'+(t===T?'<small>'+a.filter(r=>r.ok).length+'/'+a.length+'</small>':'')+add(t)+'</h2>'+list(a,false))}).join('')}
 function monthDay(n){let [y,m]=day.split('-').map(Number);return date(new Date(y,m-1+n,1))}
 function move(n){day=monthDay(n);draw()}
@@ -426,7 +482,7 @@ function folder(){let n=prompt(sub===W?'폴더명 (예: 업무/회의록)':'새 
 function picks(){return sub===T?['오늘','예정','기한 없음','기한 지남','완료']:category(sub)}
 function matches(r){return [r.title,r.note,r.cat,r.place,r.tags].join(' ').toLowerCase().includes(query.toLowerCase())}
 function results(){
- let a=(sub===D?dlist():sub===P?active().filter(r=>pic(r).length):rows(sub)).filter(matches)
+ let a=(sub===D?dlist():sub===P?active().filter(r=>pic(r).length):rows(sub)).filter(diaryVisible).filter(matches)
  if(sub===T){a=a.filter(r=>!filter||(filter==='완료'?r.ok:!r.ok&&({'오늘':r.d===today(),'예정':r.d>today(),'기한 없음':!r.d,'기한 지남':r.d&&r.d<today()})[filter])).sort((a,b)=>!!a.ok-!!b.ok||!!b.important-!!a.important||a.d.localeCompare(b.d))}
  else if(filter)a=a.filter(r=>r.cat===filter||sub===W&&r.cat?.startsWith(filter+'/'))
  if(sub===E)a.sort((a,b)=>(a.d+a.time).localeCompare(b.d+b.time))
@@ -436,9 +492,9 @@ function results(){
  return (sub===G?'<small>'+a.length+'종 · 총 '+a.reduce((s,r)=>s+Number(r.qty||1),0)+'개</small>':'')+list(a)
 }
 function collection(){
- let a=picks();if(sub===W)a=[...new Set(a.flatMap(c=>c.split('/').map((_,i)=>c.split('/').slice(0,i+1).join('/'))))];if(sub===P)a=[...new Set([...a,...rows(J).map(r=>r.cat).filter(Boolean)])]
+ let a=picks();if(sub===W)a=[...new Set(a.flatMap(c=>c.split('/').map((_,i)=>c.split('/').slice(0,i+1).join('/'))))];if(sub===P&&diaryUnlocked)a=[...new Set([...a,...rows(J).map(r=>r.cat).filter(Boolean)])]
  window.choices=['',...a]
- return head(sub,add(sub))+(sub===J?link('사진첩',jump(P,3)):'')+(sub===W?'<a class="card row" style="display:flex;align-items:center;gap:10px;text-decoration:none" href="https://mat-ap.github.io/cx-interview-lite/" target="_blank" rel="noopener noreferrer"><span class=grow><strong>면접 연습</strong><small>면접 사이트 열기</small></span><span aria-hidden=true>↗</span></a>':'')+'<input type=search placeholder="제목 · 내용 검색" value="'+esc(query)+'" oninput="query=this.value;document.getElementById(\'results\').innerHTML=results()"><div class=strip>'+choices.map((v,i)=>btn(esc(v||'전체'),'filter=choices['+i+'];draw()',filter===v?'on':'')).join('')+([W,P,J,R,G].includes(sub)?btn('＋ 폴더','folder()','soft'):'')+(sub===R?btn(mode?'등록순':'평점순','mode=!mode;draw()','soft'):'')+'</div><div id=results>'+results()+'</div>'
+ return head(sub,add(sub))+(sub===J?'<div class=row>'+btn('비밀번호 변경','diaryPrompt(null,true)','soft')+btn('잠그기','diaryLock()','soft')+'</div>'+link('사진첩',jump(P,3)):'')+(sub===W?'<a class="card row" style="display:flex;align-items:center;gap:10px;text-decoration:none" href="https://mat-ap.github.io/cx-interview-lite/" target="_blank" rel="noopener noreferrer"><span class=grow><strong>면접 연습</strong><small>면접 사이트 열기</small></span><span aria-hidden=true>↗</span></a>':'')+'<input type=search placeholder="제목 · 내용 검색" value="'+esc(query)+'" oninput="query=this.value;document.getElementById(\'results\').innerHTML=results()"><div class=strip>'+choices.map((v,i)=>btn(esc(v||'전체'),'filter=choices['+i+'];draw()',filter===v?'on':'')).join('')+([W,P,J,R,G].includes(sub)?btn('＋ 폴더','folder()','soft'):'')+(sub===R?btn(mode?'등록순':'평점순','mode=!mode;draw()','soft'):'')+'</div><div id=results>'+results()+'</div>'
 }
 function openTrip(id){trip=id;filter=query="";box.close();draw();page.scrollIntoView()}
 function tripPage(){
@@ -457,7 +513,8 @@ function copyGood(i,t){let x=goods[i];if(t===X&&!rows(V).length){modal('여행 �
 function draw(){
  $('nav').innerHTML=names.map((n,i)=>btn(n,'go('+i+')',i===tab?'on':'')).join('')
  let s='',main=dlist().find(r=>r.id===db.star||r.d>=today())
- if(trip)s=tripPage()
+ if(sub===J&&!diaryUnlocked)s=head(sub)+'<div class=card><h3>🔒 내 일기장</h3><p>비밀번호를 입력해야 일기장을 열 수 있어.</p>'+btn(diaryPin()?'잠금 해제':'비밀번호 설정','diaryPrompt()','row on')+'</div>'
+ else if(trip)s=tripPage()
  else if(sub===shop)s=shopping()
  else if(sub===my[0])s=head(sub)+'<input id=nick maxlength=20 value="'+esc(db.name)+'">'+btn('저장',"db.name=$('#nick').value.trim()||db.name;save();go(4)",'on')
  else if(sub===my[1])s=head(sub)+[E,T,D,...record,G,V,P].map(t=>'<div class=row><span class=grow>'+t+'</span>'+rows(t).length+'건</div>').join('')
@@ -466,7 +523,7 @@ function draw(){
  else if(sub)s=collection()
  else if(!tab){page.innerHTML=panel('<div class=row>'+btn(today()+'　'+'일월화수목금토'[new Date().getDay()]+'요일 ›','day=today();go(1)','plain grow')+btn(main?dd(main):'＋ 디데이',main?jump(D,1):"edit(D)",'pill')+'</div>'+(main?btn(esc(main.title)+'　›','view('+main.id+')','plain'):'') )+agenda(today())+panel('<h2>바로가기</h2><div class=grid>'+[J,M,shop,V].map((t,i)=>btn(icon([0,1,4,6][i])+' '+t,jump(t,i<2?2:3),'')).join('')+'</div>');return}
  else if(tab===1){page.innerHTML=calendar().replace('</section>','<div style="text-align:center;margin-top:8px">'+gButton()+'</div></section>');mountCalSwipe();return}
- else if(tab===2)s=head('기록장',btn('＋ 글쓰기','writing()'))+tiles(record,[0,1,5,9])+'<h2>최근 기록</h2>'+list(active().filter(r=>record.includes(r.type)).slice(0,3))
+ else if(tab===2)s=head('기록장',btn('＋ 글쓰기','writing()'))+tiles(record,[0,1,5,9])+'<h2>최근 기록</h2>'+list(active().filter(r=>record.includes(r.type)&&diaryVisible(r)).slice(0,3))
  else if(tab===3)s=head('보관함')+tiles(vault,[4,5,6,0])+['링크 모음','365일 문답','미래 편지',B].filter(t=>rows(t).length).map(t=>link(t,jump(t))).join('')
  else s=head('MY')+'<div class=row><div class=profile></div>'+esc(db.name)+'</div>'+my.map((t,i)=>link(icon([8,11,12][i])+'　'+t,jump(t))).join('')
  page.innerHTML=panel(s)
@@ -474,14 +531,14 @@ function draw(){
 function writing(){modal('글쓰기',record.map(t=>link(t,"edit('"+t+"')")).join(''))}
 function search(){
  modal('통합 검색','<input placeholder="미니홈피 기록 검색"><div id=hits></div>')
- $('dialog input').oninput=e=>{$('#hits').innerHTML=list(active().filter(r=>!(r.type==='미래 편지'&&r.d>today())&&[r.title,r.note,r.cat].join(' ').includes(e.target.value)))}
+ $('dialog input').oninput=e=>{$('#hits').innerHTML=list(active().filter(r=>diaryVisible(r)&&!(r.type==='미래 편지'&&r.d>today())&&[r.title,r.note,r.cat].join(' ').includes(e.target.value)))}
 }
 function removeRow(id){let r=find(id);if(!confirm('휴지통으로 옮길까?'+(r.type===V?' 여행 하위 기록도 함께 이동해.':'')))return;r.deleted=true;active().filter(v=>v.parent===id).forEach(v=>{v.deleted=true;v.group=id});if(trip===id)trip=0;save()}
 function restore(id,erase){if(erase&&!confirm('이 기록은 복구할 수 없어. 영구 삭제할까?'))return
  if(!erase&&find(id).parent&&find(find(id).parent)?.deleted)return alert('여행을 먼저 복원해 줘.');if(erase&&gc.map?.[id]){gc.removed??={};gc.removed[id]=true;gStore()}if(erase)db.rows=db.rows.filter(r=>r.id!==id&&r.parent!==id)
  else db.rows.filter(r=>r.id===id||r.group===id).forEach(r=>{if(r.parent&&find(r.parent)?.deleted&&r.parent!==id)return;if(r.type===E)r.googleKey=crypto.randomUUID().replaceAll("-","");r.deleted=false;r.group=0})
  save()}
-function zoom(id,i){let a=pic(find(id));modal('사진 '+(i+1)+' / '+a.length,'<img class=big referrerpolicy="no-referrer" src="'+esc(a[i])+'">'+btn('이전','zoom('+id+','+(i+a.length-1)%a.length+')')+btn('기록 보기','view('+id+')')+btn('다음','zoom('+id+','+(i+1)%a.length+')'))}
+function zoom(id,i){if(find(id)?.type===J&&!diaryVisible(find(id)))return diaryAccess(()=>zoom(id,i));let a=pic(find(id));modal('사진 '+(i+1)+' / '+a.length,'<img class=big referrerpolicy="no-referrer" src="'+esc(a[i])+'">'+btn('이전','zoom('+id+','+(i+a.length-1)%a.length+')')+btn('기록 보기','view('+id+')')+btn('다음','zoom('+id+','+(i+1)%a.length+')'))}
 function mrMapUrls(place){
  const q=encodeURIComponent(String(place??'').trim());
  return {naver:'https://map.naver.com/p/search/'+q,google:'https://www.google.com/maps/search/?api=1&query='+q,naverApp:'nmap://search?query='+q+'&appname='+encodeURIComponent(location.hostname)}
@@ -506,7 +563,7 @@ function mrCalendarMap(r){
  return '<details class="mrCalendarMap"><summary style="cursor:pointer;overflow-wrap:anywhere;padding:10px 2px;color:inherit"><small>장소</small> '+esc(place)+' <small>지도 열기 ↗</small></summary><div class="grid" style="margin:4px 0 10px"><a class="plain" style="display:block;text-align:center;border:1px solid #c0cee5;border-radius:6px;padding:10px;color:inherit" href="'+esc(u.naver)+'" data-app="'+esc(u.naverApp)+'" target="_blank" rel="noopener noreferrer" onclick="mrOpenNaverMap(event,this)">네이버 지도 ↗</a><a class="plain" style="display:block;text-align:center;border:1px solid #c0cee5;border-radius:6px;padding:10px;color:inherit" href="'+esc(u.google)+'" target="_blank" rel="noopener noreferrer">구글맵 ↗</a></div></details>'
 }
 function view(id){
- let r=find(id)
+ let r=find(id);if(!r)return;if(r.type===J&&!diaryVisible(r))return diaryAccess(()=>view(id))
  if(r.deleted)return modal('휴지통',esc(r.title)+'<div class=grid>'+btn('복원','restore('+id+',false)','on')+btn('영구 삭제','restore('+id+',true)','red')+'</div>')
  if(r.type===V){if(tab!==3){tab=3;sub=V}return openTrip(id)}
  if(r.type==='미래 편지'&&r.d>today())return modal('미래 편지',r.d+'에 도착해.')
@@ -627,6 +684,7 @@ function mrMountPlace(form){
 
 function edit(t,id,init={}){
  let prev=find(id),r=prev||{d:tab===1?day:today(),parent:trip,cat:sub===t&&t!==T?filter:'',...init};t=prev?.type||t
+ if(t===J&&!(sub===J&&diaryUnlocked))return diaryAccess(()=>edit(t,id,init));
  let pictures=[...pic(r)],has=(...a)=>a.includes(t),f=(k,l,type='text',attrs='')=>'<label>'+l+'<input name="'+k+'" type="'+type+'" value="'+esc(r[k])+'" '+attrs+'></label>',select=(k,l,arr)=>'<label>'+l+'<select name='+k+'>'+arr.map(v=>'<option '+(String(r[k])===String(v)?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>',check=(k,l)=>'<label><input type=checkbox name='+k+' '+(r[k]?'checked':'')+'> '+l+'</label>'
  let s=has(M,P,J)?'':f('title','제목','text','required maxlength=150')
  if(has(M,P,J))s+=f('title','제목 (선택)')
@@ -638,7 +696,7 @@ function edit(t,id,init={}){
  if(has(E,T)&&!prev)s+=select('repeat','반복 등록',['한 번','매일','매주','매월','매년'])+f('count','총 횟수 · 각 항목은 개별 수정','number','min=2 max=100 placeholder="2"')
  if(has(T))s+=check('important','중요')+check('calendar','달력에도 표시')
  if(has(E,A))s+=check('pin','디데이로 등록')
- if(has(W,R,J,P,G,E,V,M))s+=f('cat',has(W)?'폴더 경로 (예: 취업/면접)':has(J,P)?'앨범':'분류','text','list=folders')+'<datalist id=folders>'+[...new Set([...category(t),...has(J,P)?category(J).concat(category(P)):[],...has(R)?['상품','맛집','카페','숙소','영화','애니메이션','도서']:[]])].map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>'
+ if(has(W,R,J,P,G,E,V,M))s+=f('cat',has(W)?'폴더 경로 (예: 취업/면접)':has(J,P)?'앨범':'분류','text','list=folders')+'<datalist id=folders>'+[...new Set([...category(t),...has(J,P)?(sub===J&&diaryUnlocked?category(J):[]).concat(category(P)):[],...has(R)?['상품','맛집','카페','숙소','영화','애니메이션','도서']:[]])].map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>'
  if(has(J))s+=select('mood','오늘의 기분',['','행복','평온','설렘','피곤','속상함','화남'])
  if(has(R))s+=select('rating','별점',['',...Array.from({length:10},(_,i)=>(i+1)/2)])+select('again','다시 이용할 의향',['','있음','고민 중','없음'])
  if(has(G))s+=f('qty','보유 수량','number','min=1 placeholder="1"')+f('tags','작품 · 캐릭터 · 시리즈')
@@ -1041,7 +1099,7 @@ function importPanel(r){return '<h2>기록 가져오기</h2><p>CSV 또는 여행
  '<div class=row>'+tripBtn('여행 백업 JSON','mrTripExport()','soft')+' '+href(r.url||TOKYO,'기존 사이트 열기')+'</div><p class=muted>다른 사이트에 브라우저로 저장한 기록은 자동으로 읽지 못해. 원래 사이트에서 내보낸 파일을 선택해 줘.</p>'}
 collection=function(){return sub===V?tripCards():old.collection()};
 openTrip=function(id){section='일정';selectedDate='';return old.openTrip(id)};
-go=function(t,s=''){if(s===V)searchTrip='';return old.go(t,s)};
+go=function(t,s='',skipDiaryPrompt=false){if(s===V)searchTrip='';return old.go(t,s,skipDiaryPrompt)};
 tripPage=function(){
  const r=find(trip);if(!r||r.deleted)return old.collection();
  let a=by(A),l=by(L),x=expenseRows(trip);
